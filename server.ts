@@ -50,9 +50,26 @@ const ALL_VIOLATION_TYPES = [
   'Tinted Glass',
   'No Number Plate',
   'Overloaded Vehicle',
+  'Modified Silencer / Exhaust',
+  'High Beam Glare',
+  'Tailgating',
+  'Footpath Riding',
+  'One-Way Entry',
+  'Illegal U-Turn',
+  'Emergency Lane Blocking',
+  'Uncovered Hazardous Load',
+  'Child Front-Seat / Lap',
+  'Sunroof Standing',
 ] as const;
 
 type ViolationType = (typeof ALL_VIOLATION_TYPES)[number];
+
+interface BoxCoords {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
 
 interface DetectionResult {
   plate: string;
@@ -60,12 +77,39 @@ interface DetectionResult {
   violationType: ViolationType;
   confidence: number;
   notes: string;
-  box: {
-    top: number;
-    left: number;
-    width: number;
-    height: number;
-  };
+  box: BoxCoords;
+  verified?: boolean;
+  verifierNote?: string;
+  ensembleScore?: number;
+}
+
+function computeIoU(a: BoxCoords, b: BoxCoords): number {
+  const x1 = Math.max(a.left, b.left);
+  const y1 = Math.max(a.top, b.top);
+  const x2 = Math.min(a.left + a.width, b.left + b.width);
+  const y2 = Math.min(a.top + a.height, b.top + b.height);
+  const interW = Math.max(0, x2 - x1);
+  const interH = Math.max(0, y2 - y1);
+  const inter = interW * interH;
+  if (inter <= 0) return 0;
+  const union = a.width * a.height + b.width * b.height - inter;
+  return union > 0 ? inter / union : 0;
+}
+
+function applyClassAwareNms(detections: DetectionResult[], iouThreshold = 0.55): DetectionResult[] {
+  const sorted = [...detections].sort((a, b) => b.confidence - a.confidence);
+  const kept: DetectionResult[] = [];
+  for (const cand of sorted) {
+    const duplicate = kept.some(
+      (existing) =>
+        existing.violationType === cand.violationType &&
+        computeIoU(existing.box, cand.box) >= iouThreshold,
+    );
+    if (!duplicate) {
+      kept.push(cand);
+    }
+  }
+  return kept;
 }
 
 const VALID_SET = new Set<string>(ALL_VIOLATION_TYPES);
@@ -102,6 +146,20 @@ app.get('/api/health', (_req, res) => {
   res.json({
     status: 'ok',
     apiKeyConfigured: Boolean(resolveGeminiApiKey()),
+    totalRules: ALL_VIOLATION_TYPES.length,
+  });
+});
+
+app.get('/api/pipeline', (_req, res) => {
+  res.json({
+    totalRules: ALL_VIOLATION_TYPES.length,
+    stages: [
+      { id: 'cv-quality', name: 'Browser CV Pre-Pass (Sobel Sharpness & Glare)' },
+      { id: 'detector', name: 'gemini-3.5-flash-lite (box_2d 0–1000, high thinking)' },
+      { id: 'nms', name: 'Class-Aware IoU Non-Maximum Suppression' },
+      { id: 'verifier', name: 'Independent 2nd-Pass Magistrate Verifier (Ensemble Mode)' },
+    ],
+    trainingScript: 'ml/train_roadguard_ensemble.py',
   });
 });
 
@@ -112,6 +170,8 @@ app.post('/api/scan-media', async (req, res) => {
       mimeType?: unknown;
       cameraLabel?: unknown;
       enabledViolations?: unknown;
+      ensembleMode?: unknown;
+      cvMetrics?: unknown;
     };
 
     if (typeof body.imageBase64 !== 'string' || !body.imageBase64.trim()) {
@@ -149,31 +209,53 @@ app.post('/api/scan-media', async (req, res) => {
         ? body.cameraLabel.trim().slice(0, 80)
         : 'Uploaded Frame';
 
+    const ensembleVerified = body.ensembleMode === 'verified';
+    const cvContext =
+      body.cvMetrics && typeof body.cvMetrics === 'object'
+        ? JSON.stringify(body.cvMetrics).slice(0, 240)
+        : '';
+
     const startedAt = Date.now();
     const ai = getGeminiClient();
     const interaction = await ai.interactions.create({
       model: 'gemini-3.5-flash-lite',
       generation_config: {
-        thinking_level: 'minimal',
+        thinking_level: 'high',
       },
-      system_instruction: `You are RoadGuard-AI, an automated traffic violation detection and ANPR engine covering all 14 road enforcement rules:
-- No Helmet: two-wheeler rider or pillion without a helmet
-- Triple Riding: 3+ people on a single two-wheeler
-- No Seatbelt: car driver/front passenger visibly without a seatbelt
-- Wrong Lane: vehicle straddling or crossing solid lane lines / wrong turn lane
-- Signal Jump: vehicle crossing stop bar against red signal
-- Wrong Side Driving: vehicle traveling opposite to lane flow
-- Overspeeding: visual indicators of high-speed movement or blur
-- Phone While Driving: driver holding/using a phone
+      system_instruction: `You are RoadGuard-AI, a high-precision automated traffic violation detection and ANPR engine covering all 24 road enforcement rules (including 10 rare research rules):
+- No Helmet: two-wheeler rider or pillion visibly without a helmet
+- Triple Riding: 3 or more people on a single two-wheeler
+- No Seatbelt: car driver/front passenger clearly without a seatbelt
+- Wrong Lane: vehicle clearly straddling/crossing solid lane markings or in the wrong turn lane
+- Signal Jump: vehicle crossing stop line against a visibly red traffic signal
+- Wrong Side Driving: vehicle traveling clearly opposite to lane traffic flow
+- Overspeeding: clear visual motion blur indicating excessive speed
+- Phone While Driving: driver visibly holding or looking at a mobile phone
 - Reckless Driving: dangerous weaving, tailgating, or stunt riding
-- Illegal Parking: vehicle parked in no-parking zone, footpath, or bus bay
-- Zebra Crossing Stop: vehicle halted on top of pedestrian zebra crossing
-- Tinted Glass: heavily darkened aftermarket window film
-- No Number Plate: missing, blank, or obscured registration plate
-- Overloaded Vehicle: excessive cargo or passengers on a vehicle
+- Illegal Parking: vehicle parked in a no-parking zone, footpath, or bus bay
+- Zebra Crossing Stop: vehicle stopped directly on top of pedestrian zebra crossing stripes
+- Tinted Glass: heavily darkened aftermarket window film preventing interior visibility
+- No Number Plate: ONLY if the vehicle's plate mount is clearly visible AND empty/missing/deliberately removed (NEVER emit this if a license plate is visible or readable, even partially!)
+- Overloaded Vehicle: excessive cargo or passengers overflowing a vehicle
+- Modified Silencer / Exhaust: visible aftermarket loud straight-pipe/custom exhaust or missing muffler baffle
+- High Beam Glare: blinding un-dipped high-beam headlamps or illegal auxiliary roof/bumper LED light bars
+- Tailgating: dangerously close bumper-to-bumper following distance behind another vehicle
+- Footpath Riding: two-wheeler visibly driving on a raised pedestrian sidewalk or footpath
+- One-Way Entry: vehicle clearly entering past a visible No-Entry or One-Way sign
+- Illegal U-Turn: vehicle turning back across a prohibited median break or No-U-Turn zone
+- Emergency Lane Blocking: vehicle obstructing an ambulance, fire engine, or clearly marked emergency lane
+- Uncovered Hazardous Load: truck/auto carrying open sand, rubble, scrap, gas cylinders, or loose debris without tarp/restraint
+- Child Front-Seat / Lap: unrestrained child visibly seated on the driver's lap or front passenger seat
+- Sunroof Standing: person visibly standing through an open car sunroof or leaning out a moving window
 
-Only emit violation types from this enabled list: ${activeRules.join(', ')}.
-Identify up to 12 visible violations or strong candidate vehicles. If a license plate is unreadable, return "UNREADABLE". Return bounding boxes as percentages (top 4-76, left 4-76, width 10-35, height 12-38) from top-left of the image.`,
+Precision rules:
+1. Only emit violation types from this enabled list: ${activeRules.join(', ')}.
+2. Emit ONLY violations you can visually confirm in the image — zero guessing on curbs, sidewalks, sky, or empty road.
+3. If a single vehicle commits multiple violations (for example, 3 riders without helmets on one motorcycle), emit a separate detection entry for EACH violation on that same vehicle with its exact full vehicle bounding box.
+4. For bounding boxes, use Gemini native box_2d format: [ymin, xmin, ymax, xmax] as integers normalized 0 to 1000 tightly enclosing the FULL vehicle INCLUDING all riders and wheels.
+5. Read license plates accurately (remove extra spaces only where appropriate, keep letters/digits clear). If genuinely unreadable or obscured, return "UNREADABLE".
+6. Confidence must be an integer from 65 to 99 reflecting real visual certainty.
+7. Return up to 14 distinct violations.`,
       input: [
         {
           type: 'image',
@@ -182,7 +264,7 @@ Identify up to 12 visible violations or strong candidate vehicles. If a license 
         },
         {
           type: 'text',
-          text: `Inspect this traffic camera image (${cameraLabel}). Check carefully for every enabled violation rule (${activeRules.length} active) and return each detection with bounding box coordinates, confidence (60-99), vehicleClass, violationType, plate string, and a brief factual note.`,
+          text: `Carefully inspect this traffic image (${cameraLabel}) for all enabled violations (${activeRules.length} active).${cvContext ? ` Frame CV telemetry: ${cvContext}.` : ''} Double-check every motorcycle, scooter, auto-rickshaw, car, bus, and truck. Return accurate box_2d [ymin, xmin, ymax, xmax] (0-1000), plate OCR, vehicleClass, violationType, integer confidence (65-99), and a concise factual note.`,
         },
       ],
       store: false,
@@ -204,20 +286,15 @@ Identify up to 12 visible violations or strong candidate vehicles. If a license 
                     type: 'string',
                     enum: [...activeRules],
                   },
-                  confidence: { type: 'number' },
+                  confidence: { type: 'integer' },
                   notes: { type: 'string' },
-                  box: {
-                    type: 'object',
-                    properties: {
-                      top: { type: 'number' },
-                      left: { type: 'number' },
-                      width: { type: 'number' },
-                      height: { type: 'number' },
-                    },
-                    required: ['top', 'left', 'width', 'height'],
+                  box_2d: {
+                    type: 'array',
+                    items: { type: 'integer' },
+                    description: 'Tight bounding box around the full vehicle including riders: [ymin, xmin, ymax, xmax] normalized 0-1000',
                   },
                 },
-                required: ['plate', 'vehicleClass', 'violationType', 'confidence', 'notes', 'box'],
+                required: ['plate', 'vehicleClass', 'violationType', 'confidence', 'notes', 'box_2d'],
               },
             },
           },
@@ -235,33 +312,202 @@ Identify up to 12 visible violations or strong candidate vehicles. If a license 
 
     const parsed = JSON.parse(rawText) as {
       summary?: string;
-      detections?: DetectionResult[];
+      detections?: Array<
+        DetectionResult & {
+          box_2d?: [number, number, number, number];
+        }
+      >;
     };
 
     const allowedSet = new Set<string>(activeRules);
+    const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
+
     const sanitizedDetections = (Array.isArray(parsed.detections) ? parsed.detections : [])
       .slice(0, 12)
-      .map((d) => ({
-        plate: String(d.plate || 'UNREADABLE').toUpperCase().slice(0, 18),
-        vehicleClass: String(d.vehicleClass || 'Two-Wheeler').slice(0, 32),
-        violationType: allowedSet.has(String(d.violationType))
-          ? (d.violationType as ViolationType)
-          : activeRules[0],
-        confidence: Math.max(60, Math.min(99.9, Number(d.confidence) || 88.0)),
-        notes: String(d.notes || '').slice(0, 140),
-        box: {
-          top: Math.max(4, Math.min(76, Number(d.box?.top) || 35)),
-          left: Math.max(4, Math.min(76, Number(d.box?.left) || 30)),
-          width: Math.max(10, Math.min(35, Number(d.box?.width) || 16)),
-          height: Math.max(12, Math.min(38, Number(d.box?.height) || 22)),
-        },
-      }));
+      .filter((d) => {
+        // Prevent false-positive "No Number Plate" if a readable plate string was returned
+        const plateStr = String(d.plate || '').trim().toUpperCase();
+        if (
+          d.violationType === 'No Number Plate' &&
+          plateStr.length >= 4 &&
+          plateStr !== 'UNREADABLE' &&
+          plateStr !== 'MISSING' &&
+          plateStr !== 'NONE'
+        ) {
+          return false;
+        }
+        return true;
+      })
+      .map((d) => {
+        let top = 20;
+        let left = 20;
+        let width = 25;
+        let height = 30;
 
+        if (Array.isArray(d.box_2d) && d.box_2d.length === 4) {
+          const [ymin, xmin, ymax, xmax] = d.box_2d.map((n) => Number(n) || 0);
+          const scale = Math.max(ymin, xmin, ymax, xmax) <= 100 ? 1 : 0.1;
+          const t = clamp(ymin * scale, 0, 96);
+          const l = clamp(xmin * scale, 0, 96);
+          const b = clamp(ymax * scale, t + 4, 100);
+          const r = clamp(xmax * scale, l + 4, 100);
+          top = Number(t.toFixed(1));
+          left = Number(l.toFixed(1));
+          width = Number((r - l).toFixed(1));
+          height = Number((b - t).toFixed(1));
+        } else if (d.box) {
+          top = clamp(Number(d.box.top) || 20, 0, 96);
+          left = clamp(Number(d.box.left) || 20, 0, 96);
+          width = clamp(Number(d.box.width) || 25, 4, 100 - left);
+          height = clamp(Number(d.box.height) || 30, 4, 100 - top);
+        }
+
+        const rawConf = Number(d.confidence);
+        const normalizedConf = Number.isFinite(rawConf)
+          ? rawConf > 0 && rawConf <= 1
+            ? rawConf * 100
+            : rawConf
+          : 82;
+
+        return {
+          plate: String(d.plate || 'UNREADABLE').toUpperCase().slice(0, 18),
+          vehicleClass: String(d.vehicleClass || 'Vehicle').slice(0, 32),
+          violationType: allowedSet.has(String(d.violationType))
+            ? (d.violationType as ViolationType)
+            : activeRules[0],
+          confidence: Number(clamp(normalizedConf, 60, 99.9).toFixed(1)),
+          notes: String(d.notes || '').slice(0, 160),
+          box: { top, left, width, height },
+        };
+      });
+
+    let finalDetections: DetectionResult[] = applyClassAwareNms(sanitizedDetections, 0.55);
+    let ensemblePasses = 1;
+    let suppressedCount = Math.max(0, sanitizedDetections.length - finalDetections.length);
+
+    if (ensembleVerified && finalDetections.length > 0) {
+      try {
+        const candidates = finalDetections.map((d, index) => ({
+          index,
+          violationType: d.violationType,
+          vehicleClass: d.vehicleClass,
+          plate: d.plate,
+          confidence: d.confidence,
+          box_2d: [
+            Math.round(d.box.top * 10),
+            Math.round(d.box.left * 10),
+            Math.round((d.box.top + d.box.height) * 10),
+            Math.round((d.box.left + d.box.width) * 10),
+          ],
+        }));
+
+        const verifierRes = await ai.interactions.create({
+          model: 'gemini-3.5-flash-lite',
+          generation_config: { thinking_level: 'low' },
+          system_instruction:
+            'You are Stage 2 of RoadGuard-AI: an independent, skeptical traffic enforcement magistrate verifying candidate detections proposed by Stage 1. Inspect the image closely and for each candidate index decide: verdict ("Confirmed", "NeedsReview", or "Rejected"), consensusScore (integer 0-99), optional correctedPlate (if the visible plate differs), and a concise 1-sentence reason. Reject clear false positives (e.g. box on empty curb/road, No Number Plate when a plate is visible, helmeted rider flagged as No Helmet).',
+          input: [
+            { type: 'image', mime_type: mimeType, data: rawBase64 },
+            {
+              type: 'text',
+              text: `Verify these Stage 1 candidate detections strictly against the image:\n${JSON.stringify(candidates)}`,
+            },
+          ],
+          store: false,
+          response_format: {
+            type: 'text',
+            mime_type: 'application/json',
+            schema: {
+              type: 'object',
+              properties: {
+                verdicts: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      index: { type: 'integer' },
+                      verdict: { type: 'string', enum: ['Confirmed', 'NeedsReview', 'Rejected'] },
+                      consensusScore: { type: 'integer' },
+                      correctedPlate: { type: 'string' },
+                      reason: { type: 'string' },
+                    },
+                    required: ['index', 'verdict', 'consensusScore', 'reason'],
+                  },
+                },
+              },
+              required: ['verdicts'],
+            },
+          },
+        });
+
+        const vText = verifierRes.output_text?.trim();
+        if (vText) {
+          ensemblePasses = 2;
+          const vParsed = JSON.parse(vText) as {
+            verdicts?: Array<{
+              index: number;
+              verdict: 'Confirmed' | 'NeedsReview' | 'Rejected';
+              consensusScore: number;
+              correctedPlate?: string;
+              reason: string;
+            }>;
+          };
+          const vMap = new Map<
+            number,
+            {
+              verdict: 'Confirmed' | 'NeedsReview' | 'Rejected';
+              consensusScore: number;
+              correctedPlate?: string;
+              reason: string;
+            }
+          >();
+          for (const item of vParsed.verdicts ?? []) {
+            vMap.set(Number(item.index), item);
+          }
+
+          const verifiedList: DetectionResult[] = [];
+          finalDetections.forEach((det, idx) => {
+            const v = vMap.get(idx);
+            if (!v) {
+              verifiedList.push({ ...det, verified: false, ensembleScore: det.confidence });
+              return;
+            }
+            if (v.verdict === 'Rejected') {
+              suppressedCount += 1;
+              return;
+            }
+            const corrected =
+              v.correctedPlate && v.correctedPlate.trim().length >= 4
+                ? v.correctedPlate.trim().toUpperCase().slice(0, 18)
+                : det.plate;
+            const blend = Math.round((det.confidence + clamp(Number(v.consensusScore) || 75, 40, 99)) / 2);
+            verifiedList.push({
+              ...det,
+              plate: corrected,
+              confidence: Number(clamp(blend, 60, 99.9).toFixed(1)),
+              ensembleScore: Number(clamp(Number(v.consensusScore) || det.confidence, 40, 99.9).toFixed(1)),
+              verified: v.verdict === 'Confirmed',
+              verifierNote: String(v.reason || '').slice(0, 160),
+            });
+          });
+          finalDetections = verifiedList;
+        }
+      } catch (verifyErr) {
+        console.warn(
+          '[scan-media] stage-2 verification skipped:',
+          verifyErr instanceof Error ? verifyErr.message : 'unknown',
+        );
+      }
+    }
+
+    const totalElapsedMs = Date.now() - startedAt;
     res.json({
-      summary: String(parsed.summary || 'Analysis complete.').slice(0, 240),
-      inferenceMs: elapsedMs,
+      summary: String(parsed.summary || 'Analysis complete.').slice(0, 280),
+      inferenceMs: totalElapsedMs,
       rulesChecked: activeRules.length,
-      detections: sanitizedDetections,
+      ensemblePasses,
+      suppressedCount,
+      detections: finalDetections,
     });
   } catch (err) {
     const message =

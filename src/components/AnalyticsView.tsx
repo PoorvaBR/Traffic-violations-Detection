@@ -428,7 +428,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                 Violation Trends by Category
               </h2>
               <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
-                Stacked detections across all 14 violation rules grouped into 5 categories
+                Stacked detections across all {ALL_VIOLATION_TYPES.length} violation rules grouped into 5 categories
               </p>
             </div>
             <div className="inline-flex items-center p-1 rounded-lg bg-dark-surface-container-high border border-dark-outline-variant gap-1">
@@ -630,7 +630,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         </div>
       </section>
 
-      {/* Complete 14-Rule Breakdown Table */}
+      {/* Complete Breakdown Table */}
       <section className="rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low overflow-hidden">
         <header className="px-5 py-4 border-b border-dark-outline-variant flex flex-wrap items-center justify-between gap-2">
           <div>

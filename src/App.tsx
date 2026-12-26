@@ -21,7 +21,7 @@ import {
 } from './types';
 
 const STORAGE_VIOLATIONS_KEY = 'roadguard_violations_v3';
-const STORAGE_SETTINGS_KEY = 'roadguard_settings_v2';
+const STORAGE_SETTINGS_KEY = 'roadguard_settings_v3';
 const STORAGE_WATCHLIST_KEY = 'roadguard_watchlist_v1';
 
 const VIEW_TITLES: Record<Exclude<PageView, 'landing'>, string> = {
@@ -190,7 +190,7 @@ export default function App() {
 
   const handleResetSettings = () => {
     setSettings(DEFAULT_SETTINGS);
-    notify('All 14 violation rules and default thresholds restored.', 'info');
+    notify(`All ${ALL_VIOLATION_TYPES.length} violation rules and default thresholds restored.`, 'info');
   };
 
   const handlePrimaryScanClick = () => {

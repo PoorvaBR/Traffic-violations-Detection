@@ -1,5 +1,5 @@
 import { VIOLATION_META } from '../data/seed';
-import { BoundingBox, ViolationRecord } from '../types';
+import { BoundingBox, FrameQualityMetrics, ViolationRecord } from '../types';
 
 export interface ExtractedVideoFrame {
   id: string;
@@ -43,6 +43,93 @@ export async function compressImageToJpeg(
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+export async function analyzeFrameQuality(dataUrl: string): Promise<FrameQualityMetrics> {
+  const img = await loadImage(dataUrl);
+  const sampleW = 160;
+  const sampleH = Math.max(
+    90,
+    Math.round(((img.naturalHeight || 720) / Math.max(1, img.naturalWidth || 1280)) * sampleW),
+  );
+  const canvas = document.createElement('canvas');
+  canvas.width = sampleW;
+  canvas.height = sampleH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return {
+      width: img.naturalWidth || 1280,
+      height: img.naturalHeight || 720,
+      sharpness: 75,
+      brightness: 128,
+      glarePct: 0,
+      condition: 'Clear',
+    };
+  }
+
+  ctx.drawImage(img, 0, 0, sampleW, sampleH);
+  const { data } = ctx.getImageData(0, 0, sampleW, sampleH);
+  const gray = new Float32Array(sampleW * sampleH);
+  let lumSum = 0;
+  let blownPixels = 0;
+
+  for (let i = 0; i < sampleW * sampleH; i++) {
+    const r = data[i * 4];
+    const g = data[i * 4 + 1];
+    const b = data[i * 4 + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    gray[i] = lum;
+    lumSum += lum;
+    if (lum > 242) blownPixels += 1;
+  }
+
+  // Sobel edge gradient energy as a sharpness / motion-blur proxy
+  let edgeSum = 0;
+  let edgeCount = 0;
+  for (let y = 1; y < sampleH - 1; y++) {
+    for (let x = 1; x < sampleW - 1; x++) {
+      const idx = y * sampleW + x;
+      const gx =
+        -gray[idx - sampleW - 1] +
+        gray[idx - sampleW + 1] -
+        2 * gray[idx - 1] +
+        2 * gray[idx + 1] -
+        gray[idx + sampleW - 1] +
+        gray[idx + sampleW + 1];
+      const gy =
+        -gray[idx - sampleW - 1] -
+        2 * gray[idx - sampleW] -
+        gray[idx - sampleW + 1] +
+        gray[idx + sampleW - 1] +
+        2 * gray[idx + sampleW] +
+        gray[idx + sampleW + 1];
+      edgeSum += Math.hypot(gx, gy);
+      edgeCount += 1;
+    }
+  }
+
+  const avgEdge = edgeCount > 0 ? edgeSum / edgeCount : 0;
+  const sharpness = Math.max(0, Math.min(100, Math.round((avgEdge / 110) * 100)));
+  const brightness = Math.round(lumSum / (sampleW * sampleH));
+  const glarePct = Number(((blownPixels / (sampleW * sampleH)) * 100).toFixed(1));
+
+  let condition: FrameQualityMetrics['condition'] = 'Clear';
+  if (glarePct >= 14) {
+    condition = 'High Glare';
+  } else if (brightness < 68) {
+    condition = 'Low Light';
+  } else if (sharpness < 24) {
+    condition = 'Motion Blur';
+  }
+
+  return {
+    width: img.naturalWidth || 1280,
+    height: img.naturalHeight || 720,
+    sharpness,
+    brightness,
+    glarePct,
+    condition,
+  };
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {

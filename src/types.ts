@@ -11,18 +11,28 @@ export type CameraId = 'silkboard' | 'mgroad';
 export type ViolationType =
   | 'No Helmet'
   | 'Triple Riding'
+  | 'No Seatbelt'
   | 'Wrong Lane'
   | 'Signal Jump'
-  | 'No Seatbelt'
+  | 'Wrong Side Driving'
   | 'Overspeeding'
   | 'Phone While Driving'
-  | 'Wrong Side Driving'
+  | 'Reckless Driving'
   | 'Illegal Parking'
   | 'Zebra Crossing Stop'
-  | 'Reckless Driving'
   | 'Tinted Glass'
   | 'No Number Plate'
-  | 'Overloaded Vehicle';
+  | 'Overloaded Vehicle'
+  | 'Modified Silencer / Exhaust'
+  | 'High Beam Glare'
+  | 'Tailgating'
+  | 'Footpath Riding'
+  | 'One-Way Entry'
+  | 'Illegal U-Turn'
+  | 'Emergency Lane Blocking'
+  | 'Uncovered Hazardous Load'
+  | 'Child Front-Seat / Lap'
+  | 'Sunroof Standing';
 
 export type ViolationCategory =
   | 'Safety'
@@ -69,6 +79,9 @@ export interface ViolationRecord {
   box?: BoundingBox;
   notes?: string;
   frameRef?: string;
+  verified?: boolean;
+  verifierNote?: string;
+  ensembleScore?: number;
 }
 
 export interface SystemSettings {
@@ -94,6 +107,18 @@ export interface ScanDetection {
   box: BoundingBox;
   imageUrl?: string;
   cameraId?: CameraId;
+  verified?: boolean;
+  verifierNote?: string;
+  ensembleScore?: number;
+}
+
+export interface FrameQualityMetrics {
+  width: number;
+  height: number;
+  sharpness: number;
+  brightness: number;
+  glarePct: number;
+  condition: 'Clear' | 'Low Light' | 'Motion Blur' | 'High Glare';
 }
 
 export interface ToastNotice {

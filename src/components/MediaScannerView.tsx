@@ -7,9 +7,13 @@ import {
   SAMPLE_SCAN_PRESETS,
   VIOLATION_META,
 } from '../data/seed';
-import { CameraId, ScanDetection, ViolationRecord, ViolationType } from '../types';
+import { CameraId, FrameQualityMetrics, ScanDetection, ViolationRecord, ViolationType } from '../types';
 import { apiUrl } from '../utils/api';
-import { compressImageToJpeg, extractVideoKeyFrames } from '../utils/evidenceExport';
+import {
+  analyzeFrameQuality,
+  compressImageToJpeg,
+  extractVideoKeyFrames,
+} from '../utils/evidenceExport';
 import { SafeImage } from './BrandMark';
 import { CroppedImage } from './CroppedImage';
 
@@ -58,6 +62,9 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   const [frameStrip, setFrameStrip] = useState<ScannedFrameChip[]>([]);
   const [selectedDetectionId, setSelectedDetectionId] = useState<string | null>(null);
   const [minConfidence, setMinConfidence] = useState<number>(60);
+  const [ensembleMode, setEnsembleMode] = useState<'verified' | 'fast'>('verified');
+  const [frameQuality, setFrameQuality] = useState<FrameQualityMetrics | null>(null);
+  const [lastSuppressed, setLastSuppressed] = useState<number>(0);
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<string | null>(null);
   const [elapsedSec, setElapsedSec] = useState<number>(0);
@@ -111,7 +118,14 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
     label: string,
     frameRef: string,
     signal: AbortSignal,
-  ): Promise<{ detections: ScanDetection[]; inferenceMs: number; summary: string }> => {
+    cvMetrics?: FrameQualityMetrics,
+  ): Promise<{
+    detections: ScanDetection[];
+    inferenceMs: number;
+    summary: string;
+    ensemblePasses: number;
+    suppressedCount: number;
+  }> => {
     const controller = new AbortController();
     let timedOut = false;
     const timeoutId = window.setTimeout(() => {
@@ -131,6 +145,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
           mimeType,
           cameraLabel: label,
           enabledViolations,
+          ensembleMode,
+          cvMetrics,
         }),
         signal: controller.signal,
       });
@@ -139,6 +155,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         error?: string;
         summary?: string;
         inferenceMs?: number;
+        ensemblePasses?: number;
+        suppressedCount?: number;
         detections?: Array<{
           plate: string;
           vehicleClass: string;
@@ -146,6 +164,9 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
           confidence: number;
           notes: string;
           box: ScanDetection['box'];
+          verified?: boolean;
+          verifierNote?: string;
+          ensembleScore?: number;
         }>;
       };
 
@@ -164,12 +185,17 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         box: d.box,
         imageUrl: dataUrl,
         cameraId: activeCamera,
+        verified: d.verified,
+        verifierNote: d.verifierNote,
+        ensembleScore: d.ensembleScore,
       }));
 
       return {
         detections: mapped,
         inferenceMs: payload.inferenceMs ?? 0,
         summary: payload.summary || 'Analysis complete.',
+        ensemblePasses: payload.ensemblePasses ?? 1,
+        suppressedCount: payload.suppressedCount ?? 0,
       };
     } catch (err) {
       if (timedOut) {
@@ -192,6 +218,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
     setErrorMsg(null);
     setSynced(false);
     setSelectedDetectionId(null);
+    setFrameQuality(null);
+    setLastSuppressed(0);
     const enabledSet = new Set(enabledViolations);
 
     if (presetKey === 'full') {
@@ -207,9 +235,9 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         { id: 'preset-sb', label: 'Silk Board', imageUrl: ASSETS.feedSilkBoard, count: silk.length },
         { id: 'preset-mg', label: 'MG Road', imageUrl: ASSETS.feedMgRoad, count: mg.length },
       ]);
-      setStatusLabel(`FULL AUDIT · ${combined.length} VIOLATIONS ACROSS 14 RULES`);
+      setStatusLabel(`FULL AUDIT · ${combined.length} VIOLATIONS ACROSS ${ALL_VIOLATION_TYPES.length} RULES`);
       setDetections(combined);
-      onNotify(`Full 14-rule audit loaded (${combined.length} detections).`, 'info');
+      onNotify(`Full ${ALL_VIOLATION_TYPES.length}-rule audit loaded (${combined.length} detections).`, 'info');
       return;
     }
 
@@ -239,6 +267,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
     setSelectedDetectionId(null);
     setDetections([]);
     setFrameStrip([]);
+    setFrameQuality(null);
+    setLastSuppressed(0);
     setIsScanning(true);
 
     try {
@@ -282,14 +312,24 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       const allDetections: ScanDetection[] = [];
       const chips: ScannedFrameChip[] = [];
       let totalMs = 0;
+      let totalSuppressed = 0;
+      let maxPasses = 1;
 
       for (let i = 0; i < targets.length; i++) {
         if (controller.signal.aborted) {
           throw new Error('Scan cancelled.');
         }
         const t = targets[i];
-        setScanProgress(`Scanning frame ${i + 1} of ${targets.length} (${t.frameRef})…`);
-        setStatusLabel(`SCANNING ${i + 1}/${targets.length} · ${enabledViolations.length} RULES`);
+        setScanProgress(`Analyzing image quality for frame ${i + 1}/${targets.length}…`);
+        const metrics = await analyzeFrameQuality(t.dataUrl);
+        setFrameQuality(metrics);
+
+        setScanProgress(
+          `${ensembleMode === 'verified' ? '2-pass ensemble' : 'Fast pass'} on frame ${i + 1} of ${targets.length} (${t.frameRef})…`,
+        );
+        setStatusLabel(
+          `SCANNING ${i + 1}/${targets.length} · ${enabledViolations.length} RULES · ${ensembleMode === 'verified' ? '2-PASS' : 'FAST'}`,
+        );
 
         const result = await callScanApi(
           t.dataUrl,
@@ -297,8 +337,11 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
           t.label,
           t.frameRef,
           controller.signal,
+          metrics,
         );
         totalMs += result.inferenceMs;
+        totalSuppressed += result.suppressedCount;
+        maxPasses = Math.max(maxPasses, result.ensemblePasses);
         allDetections.push(...result.detections);
         chips.push({
           id: `chip-${Date.now()}-${i}`,
@@ -309,6 +352,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
 
         setFrameStrip([...chips]);
         setDetections([...allDetections]);
+        setLastSuppressed(totalSuppressed);
         setPreviewUrl(t.dataUrl);
       }
 
@@ -316,13 +360,15 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         watchSet.has(d.plate.toUpperCase()),
       ).length;
 
+      const passTag = maxPasses >= 2 ? '2-PASS ENSEMBLE' : '1-PASS';
+      const filteredTag = totalSuppressed > 0 ? ` · ${totalSuppressed} FILTERED` : '';
       setStatusLabel(
-        `ANNOTATED · ${allDetections.length} DETECTION${allDetections.length === 1 ? '' : 'S'} · ${targets.length} FRAME${targets.length === 1 ? '' : 'S'} · ${(totalMs / 1000).toFixed(1)}s`,
+        `${passTag} · ${allDetections.length} DETECTION${allDetections.length === 1 ? '' : 'S'}${filteredTag} · ${(totalMs / 1000).toFixed(1)}s`,
       );
       onNotify(
         watchlistHits > 0
           ? `Found ${allDetections.length} violation(s) — ${watchlistHits} watchlist plate alert(s)!`
-          : `Scan complete: ${allDetections.length} violation(s) across ${targets.length} frame(s).`,
+          : `Scan complete (${passTag}): ${allDetections.length} violation(s)${totalSuppressed > 0 ? `, ${totalSuppressed} false positive(s) suppressed` : ''}.`,
         watchlistHits > 0 ? 'warning' : 'success',
       );
     } catch (err) {
@@ -368,6 +414,9 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         box: d.box,
         notes: d.notes,
         frameRef: d.frameRef,
+        verified: d.verified,
+        verifierNote: d.verifierNote,
+        ensembleScore: d.ensembleScore,
       };
     });
 
@@ -468,7 +517,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 onClick={() => runSamplePreset('full')}
                 className="px-4 py-2 rounded-lg bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
               >
-                Full 14-Rule Audit
+                Full {ALL_VIOLATION_TYPES.length}-Rule Audit
               </button>
               <button
                 type="button"
@@ -485,6 +534,33 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 className="px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer disabled:opacity-60"
               >
                 MG Road Frame
+              </button>
+            </div>
+
+            <div className="inline-flex items-center p-0.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container-lowest gap-0.5 mt-1">
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => setEnsembleMode('verified')}
+                className={`px-3 py-1 rounded-[6px] font-mono text-[10px] font-semibold tracking-wide transition-colors cursor-pointer disabled:opacity-60 ${
+                  ensembleMode === 'verified'
+                    ? 'bg-dark-primary/15 text-dark-primary border border-dark-primary/40'
+                    : 'text-dark-on-surface-variant hover:text-dark-on-surface border border-transparent'
+                }`}
+              >
+                2-Pass Ensemble (Verified)
+              </button>
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => setEnsembleMode('fast')}
+                className={`px-3 py-1 rounded-[6px] font-mono text-[10px] font-semibold tracking-wide transition-colors cursor-pointer disabled:opacity-60 ${
+                  ensembleMode === 'fast'
+                    ? 'bg-dark-secondary/15 text-dark-secondary border border-dark-secondary/40'
+                    : 'text-dark-on-surface-variant hover:text-dark-on-surface border border-transparent'
+                }`}
+              >
+                Fast Single Pass
               </button>
             </div>
 
@@ -545,64 +621,106 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
             </div>
           )}
 
-          {/* Annotated Output Frame */}
-          <div className="relative w-full aspect-video rounded-[12px] overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest">
-            <SafeImage
-              src={previewUrl}
-              alt="Annotated traffic violation scan preview"
-              className="w-full h-full object-cover"
-              fallbackTitle="Scan Preview"
-            />
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-dark-secondary/80 animate-scan-sweep-sm" />
+          {/* Annotated Output Frame (exact natural image aspect ratio so boxes never drift) */}
+          <div className="w-full rounded-[12px] overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest flex items-center justify-center relative">
+            <div className="relative w-full">
+              <SafeImage
+                src={previewUrl}
+                alt="Annotated traffic violation scan preview"
+                className="block w-full h-auto"
+                fallbackTitle="Scan Preview"
+              />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-dark-secondary/80 animate-scan-sweep-sm" />
 
-            <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface">
-              <span className="font-mono text-[11px] font-medium tabular-nums">{statusLabel}</span>
+              <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface z-30">
+                <span className="font-mono text-[11px] font-medium tabular-nums">{statusLabel}</span>
+              </div>
+
+              {previewBoxes.map((d, idx) => {
+                const meta = VIOLATION_META[d.violationType];
+                const isSelected = selectedDetectionId === d.id;
+                const borderCls =
+                  meta.tone === 'secondary'
+                    ? 'border-dark-secondary'
+                    : meta.tone === 'warning'
+                      ? 'border-amber-400'
+                      : 'border-dark-primary';
+                const badgeCls =
+                  meta.tone === 'secondary'
+                    ? 'bg-dark-secondary text-dark-on-secondary'
+                    : meta.tone === 'warning'
+                      ? 'bg-amber-400 text-stone-950'
+                      : 'bg-dark-primary text-dark-on-primary';
+
+                // Stack labels cleanly when one vehicle has multiple violations
+                const overlapRank = previewBoxes
+                  .slice(0, idx)
+                  .filter(
+                    (prev) =>
+                      Math.abs(prev.box.top - d.box.top) < 6 &&
+                      Math.abs(prev.box.left - d.box.left) < 12,
+                  ).length;
+
+                const placeInsideTop = d.box.top < 7;
+                const badgeTopPx = placeInsideTop
+                  ? 4 + overlapRank * 20
+                  : -(20 + overlapRank * 20);
+
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setSelectedDetectionId(d.id)}
+                    style={{
+                      top: `${d.box.top}%`,
+                      left: `${d.box.left}%`,
+                      width: `${d.box.width}%`,
+                      height: `${d.box.height}%`,
+                    }}
+                    className={`absolute border-2 rounded-[6px] cursor-pointer transition-opacity focus:outline-none ${borderCls} ${
+                      isSelected
+                        ? 'ring-2 ring-white/80 z-20 opacity-100'
+                        : selectedDetectionId
+                          ? 'opacity-45 hover:opacity-100 z-10'
+                          : 'opacity-90 hover:opacity-100 z-10'
+                    }`}
+                  >
+                    <span
+                      style={{ top: `${badgeTopPx}px` }}
+                      className={`absolute left-0 px-1.5 py-0.5 rounded-[4px] whitespace-nowrap font-mono text-[10px] font-semibold tabular-nums shadow-sm ${badgeCls}`}
+                    >
+                      {d.violationType.toUpperCase()} · {d.confidence.toFixed(0)}%
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+          </div>
 
-            {previewBoxes.map((d) => {
-              const meta = VIOLATION_META[d.violationType];
-              const isSelected = selectedDetectionId === d.id;
-              const borderCls =
-                meta.tone === 'secondary'
-                  ? 'border-dark-secondary'
-                  : meta.tone === 'warning'
-                    ? 'border-amber-400'
-                    : 'border-dark-primary';
-              const badgeCls =
-                meta.tone === 'secondary'
-                  ? 'bg-dark-secondary text-dark-on-secondary'
-                  : meta.tone === 'warning'
-                    ? 'bg-amber-400 text-stone-950'
-                    : 'bg-dark-primary text-dark-on-primary';
-
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setSelectedDetectionId(d.id)}
-                  style={{
-                    top: `${d.box.top}%`,
-                    left: `${d.box.left}%`,
-                    width: `${d.box.width}%`,
-                    height: `${d.box.height}%`,
-                  }}
-                  className={`absolute border-2 rounded-[6px] cursor-pointer transition-opacity focus:outline-none ${borderCls} ${
-                    isSelected
-                      ? 'ring-2 ring-white/80 z-20 opacity-100'
-                      : selectedDetectionId
-                        ? 'opacity-45 hover:opacity-100 z-10'
-                        : 'opacity-90 hover:opacity-100 z-10'
+          {frameQuality && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container font-mono text-[11px] tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-dark-on-surface-variant">
+                <span
+                  className={`font-semibold ${
+                    frameQuality.condition === 'Clear' ? 'text-emerald-400' : 'text-amber-300'
                   }`}
                 >
-                  <span
-                    className={`absolute -top-5 left-0 px-1.5 py-0.5 rounded-[4px] whitespace-nowrap font-mono text-[10px] font-semibold tabular-nums ${badgeCls}`}
-                  >
-                    {d.violationType.toUpperCase()} · {d.confidence.toFixed(0)}%
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {frameQuality.condition}
+                </span>
+                <span>Sharpness {frameQuality.sharpness}%</span>
+                <span>Brightness {frameQuality.brightness}</span>
+                <span>Glare {frameQuality.glarePct}%</span>
+                <span>
+                  {frameQuality.width}×{frameQuality.height}
+                </span>
+              </div>
+              {lastSuppressed > 0 && (
+                <span className="text-dark-secondary font-semibold">
+                  {lastSuppressed} false positive{lastSuppressed === 1 ? '' : 's'} suppressed
+                </span>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
@@ -683,6 +801,16 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                         <span className="font-mono text-xs font-semibold text-dark-on-surface tabular-nums truncate">
                           {item.plate}
                           {isWatched ? ' · WATCH' : ''}
+                          {item.verified === true && (
+                            <span className="ml-1.5 font-mono text-[10px] font-semibold text-emerald-400">
+                              VERIFIED
+                            </span>
+                          )}
+                          {item.verified === false && (
+                            <span className="ml-1.5 font-mono text-[10px] font-semibold text-amber-300">
+                              REVIEW
+                            </span>
+                          )}
                         </span>
                         <span
                           className={`font-mono text-xs font-semibold tabular-nums shrink-0 ${
@@ -702,6 +830,11 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                       <span className="font-body text-[11px] text-dark-on-surface-variant/80 truncate">
                         {item.vehicleClass} · {item.frameRef}
                       </span>
+                      {item.verifierNote && (
+                        <span className="font-body text-[11px] text-dark-on-surface-variant/75 leading-snug line-clamp-2">
+                          {item.verifierNote}
+                        </span>
+                      )}
                     </div>
                   </button>
                 );

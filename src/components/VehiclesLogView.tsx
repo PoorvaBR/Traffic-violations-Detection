@@ -604,29 +604,31 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
             </div>
 
             <div className="p-6 flex flex-col gap-5">
-              <div className="relative rounded-[12px] overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest aspect-video">
-                <SafeImage
-                  src={inspectedRecord.imageUrl || CAMERAS[inspectedRecord.cameraId].feedImage}
-                  alt={`Evidence frame for ${inspectedRecord.plate}`}
-                  className="w-full h-full object-cover"
-                  fallbackTitle={inspectedRecord.junctionLabel}
-                />
-                {inspectedRecord.box && (
-                  <div
-                    style={{
-                      top: `${inspectedRecord.box.top}%`,
-                      left: `${inspectedRecord.box.left}%`,
-                      width: `${inspectedRecord.box.width}%`,
-                      height: `${inspectedRecord.box.height}%`,
-                    }}
-                    className="absolute border-2 border-dark-secondary rounded-[6px] pointer-events-none"
+              <div className="relative rounded-[12px] overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest">
+                <div className="relative w-full">
+                  <SafeImage
+                    src={inspectedRecord.imageUrl || CAMERAS[inspectedRecord.cameraId].feedImage}
+                    alt={`Evidence frame for ${inspectedRecord.plate}`}
+                    className="block w-full h-auto"
+                    fallbackTitle={inspectedRecord.junctionLabel}
                   />
-                )}
-                <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface font-mono text-xs tabular-nums">
-                  {inspectedRecord.junctionLabel.toUpperCase()} · {inspectedRecord.timestamp}
-                </div>
-                <div className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-dark-secondary text-dark-on-secondary font-mono text-xs font-semibold tabular-nums">
-                  {inspectedRecord.confidence.toFixed(1)}% match
+                  {inspectedRecord.box && (
+                    <div
+                      style={{
+                        top: `${inspectedRecord.box.top}%`,
+                        left: `${inspectedRecord.box.left}%`,
+                        width: `${inspectedRecord.box.width}%`,
+                        height: `${inspectedRecord.box.height}%`,
+                      }}
+                      className="absolute border-2 border-dark-secondary rounded-[6px] pointer-events-none"
+                    />
+                  )}
+                  <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface font-mono text-xs tabular-nums">
+                    {inspectedRecord.junctionLabel.toUpperCase()} · {inspectedRecord.timestamp}
+                  </div>
+                  <div className="absolute bottom-3 right-3 px-3 py-1 rounded-lg bg-dark-secondary text-dark-on-secondary font-mono text-xs font-semibold tabular-nums">
+                    {inspectedRecord.confidence.toFixed(1)}% match
+                  </div>
                 </div>
               </div>
 

@@ -276,7 +276,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </section>
       </div>
 
-      {/* Active Violation Detectors Matrix (All 14 Rules) */}
+      {/* Active Violation Detectors Matrix */}
       <section className="rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-5 sm:p-6 flex flex-col gap-5">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-dark-outline-variant pb-4">
           <div>
@@ -295,7 +295,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               onClick={enableAllRules}
               className="px-3.5 py-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer"
             >
-              Enable All 14
+              Enable All {ALL_VIOLATION_TYPES.length}
             </button>
             <button
               type="submit"
