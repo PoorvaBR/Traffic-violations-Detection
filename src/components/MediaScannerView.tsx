@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ALL_VIOLATION_TYPES,
   ASSETS,
@@ -9,7 +9,7 @@ import {
 } from '../data/seed';
 import { CameraId, ScanDetection, ViolationRecord, ViolationType } from '../types';
 import { apiUrl } from '../utils/api';
-import { extractVideoKeyFrames } from '../utils/evidenceExport';
+import { compressImageToJpeg, extractVideoKeyFrames } from '../utils/evidenceExport';
 import { SafeImage } from './BrandMark';
 import { CroppedImage } from './CroppedImage';
 
@@ -28,6 +28,18 @@ interface ScannedFrameChip {
   count: number;
 }
 
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i;
+const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|3gp)$/i;
+const SCAN_TIMEOUT_MS = 65000;
+
+function isImageFile(file: File): boolean {
+  return file.type.startsWith('image/') || IMAGE_EXT_RE.test(file.name);
+}
+
+function isVideoFile(file: File): boolean {
+  return file.type.startsWith('video/') || VIDEO_EXT_RE.test(file.name);
+}
+
 export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   activeCamera,
   enabledViolations,
@@ -36,6 +48,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   onNotify,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
   const initialPreset = SAMPLE_SCAN_PRESETS[activeCamera];
 
   const [previewUrl, setPreviewUrl] = useState<string>(initialPreset.imageUrl);
@@ -46,9 +60,34 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   const [minConfidence, setMinConfidence] = useState<number>(60);
   const [isScanning, setIsScanning] = useState(false);
   const [scanProgress, setScanProgress] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState<number>(0);
   const [isDragging, setIsDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [synced, setSynced] = useState(false);
+
+  // Quietly wake the backend (helps Render free tier before the user picks a file)
+  useEffect(() => {
+    fetch(apiUrl('/api/health')).catch(() => {
+      // Ignore background wake-up failure
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isScanning) {
+      setElapsedSec(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isScanning]);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const watchSet = useMemo(
     () => new Set(watchlistPlates.map((p) => p.toUpperCase())),
@@ -71,57 +110,85 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
     mimeType: string,
     label: string,
     frameRef: string,
+    signal: AbortSignal,
   ): Promise<{ detections: ScanDetection[]; inferenceMs: number; summary: string }> => {
-    const response = await fetch(apiUrl('/api/scan-media'), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        imageBase64: dataUrl,
-        mimeType,
-        cameraLabel: label,
-        enabledViolations,
-      }),
-    });
+    const controller = new AbortController();
+    let timedOut = false;
+    const timeoutId = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, SCAN_TIMEOUT_MS);
 
-    const payload = (await response.json()) as {
-      error?: string;
-      summary?: string;
-      inferenceMs?: number;
-      detections?: Array<{
-        plate: string;
-        vehicleClass: string;
-        violationType: ViolationType;
-        confidence: number;
-        notes: string;
-        box: ScanDetection['box'];
-      }>;
-    };
+    const onExternalAbort = () => controller.abort();
+    signal.addEventListener('abort', onExternalAbort, { once: true });
 
-    if (!response.ok) {
-      throw new Error(payload.error || 'Scan failed on server.');
+    try {
+      const response = await fetch(apiUrl('/api/scan-media'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: dataUrl,
+          mimeType,
+          cameraLabel: label,
+          enabledViolations,
+        }),
+        signal: controller.signal,
+      });
+
+      const payload = (await response.json()) as {
+        error?: string;
+        summary?: string;
+        inferenceMs?: number;
+        detections?: Array<{
+          plate: string;
+          vehicleClass: string;
+          violationType: ViolationType;
+          confidence: number;
+          notes: string;
+          box: ScanDetection['box'];
+        }>;
+      };
+
+      if (!response.ok) {
+        throw new Error(payload.error || 'Scan failed on server.');
+      }
+
+      const mapped: ScanDetection[] = (payload.detections ?? []).map((d, idx) => ({
+        id: `scan-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${idx}`,
+        plate: d.plate,
+        vehicleClass: d.vehicleClass,
+        violationType: d.violationType,
+        confidence: d.confidence,
+        notes: d.notes,
+        frameRef,
+        box: d.box,
+        imageUrl: dataUrl,
+        cameraId: activeCamera,
+      }));
+
+      return {
+        detections: mapped,
+        inferenceMs: payload.inferenceMs ?? 0,
+        summary: payload.summary || 'Analysis complete.',
+      };
+    } catch (err) {
+      if (timedOut) {
+        throw new Error(
+          'Request timed out after 65 seconds. The backend may be waking up — please tap retry.',
+        );
+      }
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        throw new Error('Scan cancelled.');
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timeoutId);
+      signal.removeEventListener('abort', onExternalAbort);
     }
-
-    const mapped: ScanDetection[] = (payload.detections ?? []).map((d, idx) => ({
-      id: `scan-live-${Date.now()}-${Math.random().toString(36).slice(2, 6)}-${idx}`,
-      plate: d.plate,
-      vehicleClass: d.vehicleClass,
-      violationType: d.violationType,
-      confidence: d.confidence,
-      notes: d.notes,
-      frameRef,
-      box: d.box,
-      imageUrl: dataUrl,
-      cameraId: activeCamera,
-    }));
-
-    return {
-      detections: mapped,
-      inferenceMs: payload.inferenceMs ?? 0,
-      summary: payload.summary || 'Analysis complete.',
-    };
   };
 
   const runSamplePreset = (presetKey: CameraId | 'full') => {
+    abortRef.current?.abort();
     setErrorMsg(null);
     setSynced(false);
     setSelectedDetectionId(null);
@@ -156,14 +223,16 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   };
 
   const scanMediaFiles = async (fileList: FileList | File[]) => {
-    const files = Array.from(fileList).filter(
-      (f) => f.type.startsWith('image/') || f.type.startsWith('video/'),
-    );
+    const files = Array.from(fileList).filter((f) => isImageFile(f) || isVideoFile(f));
 
     if (files.length === 0) {
-      setErrorMsg('Upload JPG, PNG, WebP images or MP4/WebM/MOV traffic videos.');
+      setErrorMsg('Upload JPG, PNG, WebP, AVIF images or MP4/WebM/MOV traffic videos.');
       return;
     }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setErrorMsg(null);
     setSynced(false);
@@ -181,7 +250,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       }> = [];
 
       for (const file of files.slice(0, 5)) {
-        if (file.type.startsWith('video/')) {
+        if (isVideoFile(file)) {
           setScanProgress(`Extracting key frames from ${file.name}…`);
           const frames = await extractVideoKeyFrames(file, 3);
           for (const frame of frames) {
@@ -193,15 +262,11 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
             });
           }
         } else {
-          const dataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result));
-            reader.onerror = () => reject(new Error('Could not read the selected file.'));
-            reader.readAsDataURL(file);
-          });
+          setScanProgress(`Optimizing ${file.name} for fast scan…`);
+          const jpegDataUrl = await compressImageToJpeg(file, 1280, 0.82);
           targets.push({
-            dataUrl,
-            mimeType: file.type,
+            dataUrl: jpegDataUrl,
+            mimeType: 'image/jpeg',
             label: `${CAMERAS[activeCamera].junctionName} (${file.name})`,
             frameRef: file.name.length > 18 ? `${file.name.slice(0, 15)}…` : file.name,
           });
@@ -219,11 +284,20 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       let totalMs = 0;
 
       for (let i = 0; i < targets.length; i++) {
+        if (controller.signal.aborted) {
+          throw new Error('Scan cancelled.');
+        }
         const t = targets[i];
         setScanProgress(`Scanning frame ${i + 1} of ${targets.length} (${t.frameRef})…`);
         setStatusLabel(`SCANNING ${i + 1}/${targets.length} · ${enabledViolations.length} RULES`);
 
-        const result = await callScanApi(t.dataUrl, t.mimeType, t.label, t.frameRef);
+        const result = await callScanApi(
+          t.dataUrl,
+          t.mimeType,
+          t.label,
+          t.frameRef,
+          controller.signal,
+        );
         totalMs += result.inferenceMs;
         allDetections.push(...result.detections);
         chips.push({
@@ -243,7 +317,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       ).length;
 
       setStatusLabel(
-        `ANNOTATED · ${allDetections.length} DETECTION${allDetections.length === 1 ? '' : 'S'} · ${targets.length} FRAME${targets.length === 1 ? '' : 'S'} · ${totalMs} ms`,
+        `ANNOTATED · ${allDetections.length} DETECTION${allDetections.length === 1 ? '' : 'S'} · ${targets.length} FRAME${targets.length === 1 ? '' : 'S'} · ${(totalMs / 1000).toFixed(1)}s`,
       );
       onNotify(
         watchlistHits > 0
@@ -253,11 +327,16 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       );
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to scan uploaded media.';
-      setErrorMsg(message);
-      setStatusLabel('SCAN ERROR');
+      if (message !== 'Scan cancelled.') {
+        setErrorMsg(message);
+        setStatusLabel('SCAN ERROR');
+      } else {
+        setStatusLabel('CANCELLED');
+      }
     } finally {
       setIsScanning(false);
       setScanProgress(null);
+      abortRef.current = null;
     }
   };
 
@@ -316,7 +395,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 void scanMediaFiles(e.dataTransfer.files);
               }
             }}
-            className={`p-6 rounded-[14px] border-2 border-dashed flex flex-col items-center text-center gap-3 transition-colors ${
+            className={`p-5 sm:p-6 rounded-[14px] border-2 border-dashed flex flex-col items-center text-center gap-3 transition-colors ${
               isDragging
                 ? 'border-dark-primary bg-dark-primary-container/20'
                 : 'border-dark-outline-variant bg-dark-surface-container'
@@ -330,9 +409,9 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 Drop Photos, Batch Images, or Traffic Video
               </h2>
               <p className="font-body text-xs text-dark-on-surface-variant max-w-lg">
-                Videos automatically extract 3 key frames (20% / 50% / 80%) and inspect each frame
-                across {enabledViolations.length} of {ALL_VIOLATION_TYPES.length} active violation
-                rules.
+                Automatically converts AVIF/PNG/large phone photos to fast JPEG and extracts 3 key
+                frames from videos across {enabledViolations.length} of {ALL_VIOLATION_TYPES.length}{' '}
+                active rules.
               </p>
             </div>
 
@@ -349,6 +428,19 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 e.target.value = '';
               }}
             />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  void scanMediaFiles(e.target.files);
+                }
+                e.target.value = '';
+              }}
+            />
 
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
               <button
@@ -357,7 +449,18 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className="px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-60"
               >
-                {isScanning ? 'Scanning…' : 'Choose Image / Video'}
+                {isScanning ? `Scanning (${elapsedSec}s)…` : 'Choose Image / Video'}
+              </button>
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => cameraInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  photo_camera
+                </span>
+                <span>Take Photo</span>
               </button>
               <button
                 type="button"
@@ -386,9 +489,18 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
             </div>
 
             {scanProgress && (
-              <p className="font-mono text-[11px] text-dark-primary tabular-nums">
-                {scanProgress}
-              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                <p className="font-mono text-[11px] text-dark-primary tabular-nums">
+                  {scanProgress} · {elapsedSec}s
+                </p>
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  className="px-2.5 py-1 rounded-md border border-dark-outline-variant text-[11px] font-label font-semibold text-dark-on-surface-variant hover:text-dark-on-surface cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             )}
           </div>
 
@@ -533,7 +645,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
           {visibleDetections.length === 0 ? (
             <p className="py-8 text-center font-body text-sm text-dark-on-surface-variant">
               {isScanning
-                ? 'Analyzing frame(s) across active rules…'
+                ? `Analyzing frame(s) across active rules… (${elapsedSec}s)`
                 : 'No violations match the current confidence filter.'}
             </p>
           ) : (

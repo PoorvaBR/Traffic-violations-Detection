@@ -8,6 +8,43 @@ export interface ExtractedVideoFrame {
   dataUrl: string;
 }
 
+export async function compressImageToJpeg(
+  file: File,
+  maxDim = 1280,
+  quality = 0.82,
+): Promise<string> {
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () =>
+        reject(new Error(`Could not decode ${file.name}. Try saving it as JPG or PNG.`));
+      el.src = objectUrl;
+    });
+
+    const longest = Math.max(img.naturalWidth || 1, img.naturalHeight || 1);
+    const scale = longest > maxDim ? maxDim / longest : 1;
+    const width = Math.max(1, Math.round((img.naturalWidth || 1280) * scale));
+    const height = Math.max(1, Math.round((img.naturalHeight || 720) * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Could not prepare image encoder on this device.');
+    }
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+
+    return canvas.toDataURL('image/jpeg', quality);
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

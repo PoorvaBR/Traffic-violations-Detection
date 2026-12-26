@@ -152,7 +152,10 @@ app.post('/api/scan-media', async (req, res) => {
     const startedAt = Date.now();
     const ai = getGeminiClient();
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
+      generation_config: {
+        thinking_level: 'minimal',
+      },
       system_instruction: `You are RoadGuard-AI, an automated traffic violation detection and ANPR engine covering all 14 road enforcement rules:
 - No Helmet: two-wheeler rider or pillion without a helmet
 - Triple Riding: 3+ people on a single two-wheeler
@@ -309,7 +312,10 @@ app.post('/api/enforcement-briefing', async (req, res) => {
     const startedAt = Date.now();
     const ai = getGeminiClient();
     const interaction = await ai.interactions.create({
-      model: 'gemini-helium',
+      model: 'gemini-3.5-flash-lite',
+      generation_config: {
+        thinking_level: 'minimal',
+      },
       system_instruction:
         'You are a senior Bengaluru traffic enforcement operations analyst for RoadGuard-AI. Generate a concise, factual, action-oriented shift briefing from the provided corridor violation telemetry. Focus strictly on patrol deployment, signal timing adjustments, repeat-offender interception, and e-challan clearance.',
       input: JSON.stringify({

@@ -7,6 +7,7 @@ import {
 } from '../data/seed';
 import { CameraId, ViolationRecord, ViolationType } from '../types';
 import { apiUrl } from '../utils/api';
+import { compressImageToJpeg } from '../utils/evidenceExport';
 
 interface ScanModalProps {
   open: boolean;
@@ -76,31 +77,33 @@ export const ScanModal: React.FC<ScanModalProps> = ({
   };
 
   const handleFileUpload = async (file: File) => {
-    if (!file.type.startsWith('image/')) {
-      setErrorText('Please choose an image frame (JPG, PNG, or WebP) for instant inspection.');
+    const isImg =
+      file.type.startsWith('image/') ||
+      /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i.test(file.name);
+    if (!isImg) {
+      setErrorText('Please choose an image frame (JPG, PNG, WebP, or AVIF) for instant inspection.');
       return;
     }
     setErrorText(null);
     setResultText(null);
     setIsScanning(true);
 
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 65000);
+
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result));
-        reader.onerror = () => reject(new Error('Failed to read selected file.'));
-        reader.readAsDataURL(file);
-      });
+      const dataUrl = await compressImageToJpeg(file, 1280, 0.82);
 
       const res = await fetch(apiUrl('/api/scan-media'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageBase64: dataUrl,
-          mimeType: file.type,
+          mimeType: 'image/jpeg',
           cameraLabel: CAMERAS[activeCamera].junctionName,
           enabledViolations,
         }),
+        signal: controller.signal,
       });
 
       const payload = (await res.json()) as {
@@ -148,8 +151,13 @@ export const ScanModal: React.FC<ScanModalProps> = ({
         onNotify(`${created.length} violation(s) extracted and logged.`, 'success');
       }
     } catch (err) {
-      setErrorText(err instanceof Error ? err.message : 'Unable to scan media.');
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        setErrorText('Request timed out after 65 seconds. Please try again.');
+      } else {
+        setErrorText(err instanceof Error ? err.message : 'Unable to scan media.');
+      }
     } finally {
+      window.clearTimeout(timeoutId);
       setIsScanning(false);
     }
   };
