@@ -1,0 +1,641 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Detected Vehicles Log — RoadGuard-AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1341b2225bed548b===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#1F108E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#3730A3',
+        'light-on-primary-container': '#E2DFFF',
+        'light-secondary': '#A73A00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBCE',
+        'light-on-secondary-container': '#571A00',
+        'light-tertiary': '#511C00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#752C00',
+        'light-on-tertiary-container': '#FFDBCC',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F7FA',
+        'light-on-background': '#1B1B22',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DCD8E3',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2FC',
+        'light-surface-container': '#F0ECF6',
+        'light-surface-container-high': '#EAE6F1',
+        'light-surface-container-highest': '#E4E1EB',
+        'light-on-surface': '#1B1B22',
+        'light-surface-variant': '#E4E0F1',
+        'light-on-surface-variant': '#464553',
+        'light-outline': '#777584',
+        'light-outline-variant': '#C8C4D5',
+        'light-inverse-surface': '#303037',
+        'light-inverse-on-surface': '#F3EFF9',
+        'light-inverse-primary': '#C3C0FF',
+        'dark-primary': '#C3C0FF',
+        'dark-on-primary': '#231691',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#FFB599',
+        'dark-on-secondary': '#5A1C00',
+        'dark-secondary-container': '#F66018',
+        'dark-on-secondary-container': '#2A2A2A',
+        'dark-tertiary': '#FFB694',
+        'dark-on-tertiary': '#571F00',
+        'dark-tertiary-container': '#752C00',
+        'dark-on-tertiary-container': '#FFDBCC',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#13131A',
+        'dark-on-background': '#E4E1EB',
+        'dark-surface': '#13131A',
+        'dark-surface-dim': '#13131A',
+        'dark-surface-bright': '#393840',
+        'dark-surface-container-lowest': '#0E0D14',
+        'dark-surface-container-low': '#1B1B22',
+        'dark-surface-container': '#1F1F26',
+        'dark-surface-container-high': '#2A2931',
+        'dark-surface-container-highest': '#35343C',
+        'dark-on-surface': '#E4E1EB',
+        'dark-surface-variant': '#464553',
+        'dark-on-surface-variant': '#C8C4D5',
+        'dark-outline': '#918F9E',
+        'dark-outline-variant': '#464553',
+        'dark-inverse-surface': '#E4E1EB',
+        'dark-inverse-on-surface': '#303037',
+        'dark-inverse-primary': '#544FC0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Cormorant Garamond"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'label': ['"Montserrat"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-lg': ['18px', { lineHeight: '24px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+        'scan-sweep': '2800ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'scan-sweep': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'scan-sweep': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased">
+
+  <div class="min-h-screen flex">
+    <!-- Left Navigation Rail (Shell Parity) -->
+    <aside class="min-h-screen w-24 shrink-0 bg-dark-surface-container-low border-r border-dark-outline-variant flex flex-col items-center justify-between py-gutter-xl px-gutter-sm">
+      <div class="flex flex-col items-center gap-gutter-xl w-full">
+        <a href="../live-camera-monitor/LiveCameraMonitor.html" class="flex flex-col items-center gap-gutter-xs" aria-label="RoadGuard-AI Home">
+          <div class="w-11 h-11 rounded-md bg-dark-primary flex items-center justify-center shadow-sm">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2L4 5.5V11.5C4 16.5 7.4 21.1 12 22.5C16.6 21.1 20 16.5 20 11.5V5.5L12 2Z" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path>
+              <circle cx="12" cy="11.5" r="3.2" stroke="#FFDBCE" stroke-width="1.8" style="transform-box: fill-box; transform-origin: center;"></circle>
+              <path d="M12 6.5V8.3M12 14.7V16.5M7 11.5H8.8M15.2 11.5H17" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round"></path>
+            </svg>
+          </div>
+          <span data-design-text-token="label-sm" class="font-headline text-label-sm text-dark-on-surface text-center">RoadGuard</span>
+        </a>
+
+        <nav aria-label="Main navigation" class="flex flex-col items-center gap-gutter-md w-full">
+          <a href="../live-camera-monitor/LiveCameraMonitor.html" class="w-full flex flex-col items-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg">videocam</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Live Feed</span>
+          </a>
+
+          <a href="../media-scanner/MediaScanner.html" class="w-full flex flex-col items-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg">document_scanner</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Scan Media</span>
+          </a>
+
+          <button type="button" class="w-full flex flex-col items-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded-md bg-dark-primary text-dark-on-primary transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;">receipt_long</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Violations</span>
+          </button>
+
+          <a href="../violation-analytics/ViolationAnalytics.html" class="w-full flex flex-col items-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg">monitoring</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Analytics</span>
+          </a>
+
+          <a href="../system-settings/SystemSettings.html" class="w-full flex flex-col items-center gap-gutter-xs py-gutter-sm px-gutter-xs rounded-md text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-lg">tune</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Settings</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="flex flex-col items-center gap-gutter-xs">
+        <span data-component-id="badge-dot" data-component-type="badge" data-component-variant="dot" role="status" aria-label="Supabase connected" class="inline-block w-2.5 h-2.5 rounded-full bg-success"></span>
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant">Synced</span>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Command Header (Shell Parity) -->
+      <header class="bg-dark-surface-container-low border-b border-dark-outline-variant px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-xs">
+          <div class="flex items-center gap-gutter-md">
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="headline" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface text-balance">Detected Vehicles Log</h1>
+            <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label">
+              <span data-design-text-token="label-sm" class="text-label-sm">YOLOv8x · 28 FPS</span>
+            </span>
+          </div>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">
+            Bengaluru Smart Traffic Corridor · FastAPI Inference &amp; PaddleOCR Pipeline
+          </p>
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <div class="inline-flex items-center p-gutter-xs rounded bg-dark-surface-container-high border border-dark-outline-variant gap-gutter-xs" role="group" aria-label="Active camera feed">
+            <button type="button" data-cam="silkboard" class="cam-switch-btn px-gutter-md py-gutter-xs rounded-sm bg-dark-surface-container-low text-dark-primary font-label text-label-md shadow-sm transition-colors duration-state-change">
+              <span data-design-text-token="label-md">CAM-01 Silk Board</span>
+            </button>
+            <button type="button" data-cam="mgroad" class="cam-switch-btn px-gutter-md py-gutter-xs rounded-sm text-dark-on-surface-variant font-label text-label-md hover:text-dark-on-surface transition-colors duration-state-change">
+              <span data-design-text-token="label-md">CAM-02 MG Road</span>
+            </button>
+          </div>
+
+          <a href="../media-scanner/MediaScanner.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-dark-primary text-dark-on-primary font-label text-label-lg hover:bg-dark-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">upload_file</span>
+            <span data-design-text-token="label-lg">Scan Media</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Main Log Content -->
+      <main class="flex-1 p-gutter-xl pb-24 flex flex-col gap-gutter-lg">
+        <!-- Search & Filter Toolbar -->
+        <div class="rounded-md border border-dark-outline-variant bg-dark-surface-container-low p-gutter-lg shadow-sm flex flex-wrap items-center justify-between gap-gutter-md">
+          <div class="flex flex-wrap items-center gap-gutter-md">
+            <div class="relative">
+              <span class="material-symbols-outlined text-title-md text-dark-on-surface-variant absolute left-3 top-2.5" aria-hidden="true">search</span>
+              <input id="plate-search" type="search" placeholder="Search plate e.g. KA-01..." class="pl-10 pr-gutter-md py-gutter-sm rounded border border-dark-outline-variant bg-dark-surface-container font-mono text-mono-md text-dark-on-surface focus:border-dark-primary focus:ring-dark-primary">
+            </div>
+
+            <div class="flex flex-wrap items-center gap-gutter-xs" role="group" aria-label="Filter violation type">
+              <button type="button" data-filter="all" class="log-filter px-gutter-md py-gutter-xs rounded-full bg-dark-primary text-dark-on-primary font-label text-label-sm">
+                <span data-design-text-token="label-sm">All</span>
+              </button>
+              <button type="button" data-filter="No Helmet" class="log-filter px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-sm hover:text-dark-on-surface">
+                <span data-design-text-token="label-sm">No Helmet</span>
+              </button>
+              <button type="button" data-filter="Wrong Lane" class="log-filter px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-sm hover:text-dark-on-surface">
+                <span data-design-text-token="label-sm">Wrong Lane</span>
+              </button>
+              <button type="button" data-filter="Triple Riding" class="log-filter px-gutter-md py-gutter-xs rounded-full bg-dark-surface-container-high text-dark-on-surface-variant font-label text-label-sm hover:text-dark-on-surface">
+                <span data-design-text-token="label-sm">Triple Riding</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <button id="batch-dispatch-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded bg-dark-primary text-dark-on-primary font-label text-label-md hover:bg-dark-primary-container transition-colors duration-state-change">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+              <span data-design-text-token="label-md">Dispatch All Pending</span>
+            </button>
+
+            <button id="export-csv-btn" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-label-md hover:bg-dark-surface-container">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">download</span>
+              <span data-design-text-token="label-md">Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Detected Vehicles Table -->
+        <!-- COMPONENT: table-standard -->
+        <div data-component-id="table-standard" data-component-type="table" data-component-variant="standard" class="w-full overflow-x-auto rounded-md border border-dark-outline-variant bg-dark-surface-container-low shadow-sm">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-dark-surface-container border-b border-dark-outline-variant">
+              <tr>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Plate OCR</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Vehicle</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Violation</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Junction</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Confidence</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Timestamp</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Status</span></th>
+                <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-dark-on-surface-variant"><span data-design-text-token="label-md">Action</span></th>
+              </tr>
+            </thead>
+            <tbody id="vehicles-tbody" class="divide-y divide-dark-outline-variant">
+              <tr class="log-row hover:bg-dark-surface-container transition-colors duration-state-change" data-plate="KA-01-MJ-4829" data-violation="No Helmet">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-md">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw" alt="Plate KA-01-MJ-4829" class="w-14 h-9 object-cover rounded-sm border border-dark-outline-variant" data-stitch-original-src="1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">KA-01-MJ-4829</span>
+                  </div>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Two-Wheeler</span></td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">No Helmet</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">CAM-01 Silk Board</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-primary tabular-nums">96.4%</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">14:22:08 IST</span></td>
+                <td class="px-gutter-lg py-gutter-md status-cell">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Pending</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <button type="button" class="issue-row-btn px-gutter-md py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm hover:bg-dark-primary-container">
+                    <span data-design-text-token="label-sm">Issue</span>
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="log-row hover:bg-dark-surface-container transition-colors duration-state-change" data-plate="KA-05-HN-9104" data-violation="Triple Riding">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-md">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw" alt="Plate KA-05-HN-9104" class="w-14 h-9 object-cover rounded-sm border border-dark-outline-variant" data-stitch-original-src="1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">KA-05-HN-9104</span>
+                  </div>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Two-Wheeler</span></td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Triple Riding</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">CAM-01 Silk Board</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-primary tabular-nums">93.1%</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">14:21:54 IST</span></td>
+                <td class="px-gutter-lg py-gutter-md status-cell">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Issued</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Synced</span>
+                </td>
+              </tr>
+
+              <tr class="log-row hover:bg-dark-surface-container transition-colors duration-state-change" data-plate="KA-03-AB-7741" data-violation="Wrong Lane">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-md">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw" alt="Plate KA-03-AB-7741" class="w-14 h-9 object-cover rounded-sm border border-dark-outline-variant" data-stitch-original-src="1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">KA-03-AB-7741</span>
+                  </div>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Sedan</span></td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Wrong Lane</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">CAM-02 MG Road</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-primary tabular-nums">91.8%</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">14:20:39 IST</span></td>
+                <td class="px-gutter-lg py-gutter-md status-cell">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Pending</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <button type="button" class="issue-row-btn px-gutter-md py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm hover:bg-dark-primary-container">
+                    <span data-design-text-token="label-sm">Issue</span>
+                  </button>
+                </td>
+              </tr>
+
+              <tr class="log-row hover:bg-dark-surface-container transition-colors duration-state-change" data-plate="KA-02-EQ-3310" data-violation="No Helmet">
+                <td class="px-gutter-lg py-gutter-md">
+                  <div class="flex items-center gap-gutter-md">
+                    <img src="https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw" alt="Plate KA-02-EQ-3310" class="w-14 h-9 object-cover rounded-sm border border-dark-outline-variant" data-stitch-original-src="1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+                    <span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface tabular-nums">KA-02-EQ-3310</span>
+                  </div>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Two-Wheeler</span></td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">No Helmet</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="body-sm" class="font-body text-body-sm text-dark-on-surface-variant">CAM-02 MG Road</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-primary tabular-nums">89.5%</span></td>
+                <td class="px-gutter-lg py-gutter-md"><span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant tabular-nums">14:19:12 IST</span></td>
+                <td class="px-gutter-lg py-gutter-md status-cell">
+                  <span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Issued</span></span>
+                </td>
+                <td class="px-gutter-lg py-gutter-md">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Synced</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Citation Detail Modal -->
+  <div id="citation-modal" hidden class="fixed inset-0 z-50 bg-dark-background/80 flex items-center justify-center p-gutter-xl" role="dialog" aria-modal="true" aria-labelledby="citation-modal-title">
+    <div class="w-full max-w-2xl rounded-lg border border-dark-outline-variant bg-dark-surface-container-low shadow-lg overflow-hidden">
+      <div class="px-gutter-xl py-gutter-lg border-b border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+        <div class="flex items-center gap-gutter-md">
+          <h2 id="citation-modal-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-dark-on-surface">Evidence &amp; E-Challan Review</h2>
+          <span id="modal-violation-badge" class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-dark-secondary-container text-dark-on-secondary-container font-label text-label-sm">No Helmet</span>
+        </div>
+        <button id="close-citation-modal-btn" type="button" aria-label="Close evidence review" class="p-gutter-xs rounded text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-title-lg">close</span>
+        </button>
+      </div>
+
+      <div class="p-gutter-xl flex flex-col gap-gutter-lg">
+        <div class="relative rounded-md overflow-hidden border border-dark-outline-variant bg-dark-surface-container-lowest aspect-video">
+          <img id="modal-evidence-img" src="https://lh3.googleusercontent.com/aida/ALJJyrAo2r6eTNN3-q130LGLeI0cwWAKeell9BXmbQpGE9PUYHqCYmDJ_ycqJqwQpwFR_bG7zjg5DjwZzxB9M7GuuZeUl-YujdpeOEoMFynENbwplq2doW9Un4D_eApikiVQ9CuClazKecOlbUCj_uqF3D_1ZlwGeePXdNoMmhuJfbB2P0j_zT08NFhJI2oGOyObDz_oLrd-OfkEmtdSxg_XfHCMt5fecoQpnfXEjRbjzIm6o5cWbJnpQ9xIsyVdX6V3ZMTp" alt="Captured violation evidence frame" class="w-full h-full object-cover" data-stitch-original-src="0d622e0396422ffb===../../images/traffic_feed_silkboard.jpg">
+          <div class="absolute top-3 left-3 px-gutter-md py-gutter-xs rounded bg-dark-surface-container-lowest/90 text-dark-on-surface font-mono text-mono-sm tabular-nums" id="modal-junction-hud">
+            CAM-01 SILK BOARD · 14:22:08 IST
+          </div>
+          <div class="absolute bottom-3 right-3 px-gutter-md py-gutter-xs rounded bg-dark-secondary text-dark-on-secondary font-mono text-mono-sm tabular-nums" id="modal-conf-hud">
+            YOLOv8x · 96.4%
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-center rounded-md border border-dark-outline-variant bg-dark-surface-container p-gutter-lg">
+          <div class="flex items-center gap-gutter-md">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw" alt="Zoomed license plate OCR crop" class="w-24 h-14 object-cover rounded-sm border border-dark-outline-variant" data-stitch-original-src="1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">PaddleOCR Plate</span>
+              <span id="modal-plate" data-design-text-token="mono-lg" class="font-mono text-mono-lg text-dark-on-surface tabular-nums">KA-01-MJ-4829</span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Vehicle Class</span>
+              <span id="modal-vehicle" data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface">Two-Wheeler</span>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Challan Fine</span>
+              <span id="modal-fine" data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-secondary tabular-nums">₹1,000</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-gutter-md pt-gutter-sm">
+          <button id="modal-close-secondary-btn" type="button" class="px-gutter-lg py-gutter-sm rounded border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-label-md hover:bg-dark-surface-container-high transition-colors duration-state-change">
+            <span data-design-text-token="label-md">Close</span>
+          </button>
+          <button id="modal-dispatch-btn" type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-dark-primary text-dark-on-primary font-label text-label-lg hover:bg-dark-primary-container transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">send</span>
+            <span data-design-text-token="label-lg">Dispatch E-Challan</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="log-toast" hidden role="status" class="fixed bottom-6 right-6 z-50 px-gutter-lg py-gutter-md rounded-md bg-dark-surface-container-lowest text-dark-on-surface shadow-lg flex items-center gap-gutter-md">
+    <span class="material-symbols-outlined text-title-md text-success">check_circle</span>
+    <span id="log-toast-msg" data-design-text-token="body-md" class="font-body text-body-md">Citation synced to Supabase.</span>
+  </div>
+
+  <script data-stitch-original-script="126ed4535f39201d===../../images/traffic_feed_mgroad.jpg|||0d622e0396422ffb===../../images/traffic_feed_silkboard.jpg">
+    (function () {
+      const searchInput = document.getElementById('plate-search');
+      const rows = document.querySelectorAll('.log-row');
+      let currentFilter = 'all';
+      let currentCam = 'all';
+
+      function applyFilters() {
+        const q = searchInput.value.trim().toLowerCase();
+        rows.forEach(row => {
+          const matchPlate = row.dataset.plate.toLowerCase().includes(q);
+          const matchType = currentFilter === 'all' || row.dataset.violation === currentFilter;
+          const junctionText = row.querySelectorAll('td')[3].textContent;
+          const matchCam = currentCam === 'all' || junctionText.includes(currentCam);
+          row.hidden = !(matchPlate && matchType && matchCam);
+        });
+      }
+
+      searchInput.addEventListener('input', applyFilters);
+
+      document.querySelectorAll('.log-filter').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentFilter = btn.dataset.filter;
+          document.querySelectorAll('.log-filter').forEach(b => {
+            b.classList.remove('bg-dark-primary', 'text-dark-on-primary');
+            b.classList.add('bg-dark-surface-container-high', 'text-dark-on-surface-variant');
+          });
+          btn.classList.add('bg-dark-primary', 'text-dark-on-primary');
+          btn.classList.remove('bg-dark-surface-container-high', 'text-dark-on-surface-variant');
+          applyFilters();
+        });
+      });
+
+      const toast = document.getElementById('log-toast');
+      const toastMsg = document.getElementById('log-toast-msg');
+      function showToast(msg) {
+        toastMsg.textContent = msg;
+        toast.hidden = false;
+        setTimeout(() => { toast.hidden = true; }, 2400);
+      }
+
+      function markRowIssued(row) {
+        const statusCell = row.querySelector('.status-cell');
+        statusCell.innerHTML = '<span class="inline-flex items-center px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container font-label"><span data-design-text-token="label-sm" class="text-label-sm">Issued</span></span>';
+        const btn = row.querySelector('.issue-row-btn');
+        if (btn) {
+          btn.outerHTML = '<span data-design-text-token="label-sm" class="font-label text-label-sm text-dark-on-surface-variant">Synced</span>';
+        }
+        showToast('E-Challan for ' + row.dataset.plate + ' synced to Supabase.');
+      }
+
+      const modal = document.getElementById('citation-modal');
+      const modalPlate = document.getElementById('modal-plate');
+      const modalBadge = document.getElementById('modal-violation-badge');
+      const modalVehicle = document.getElementById('modal-vehicle');
+      const modalFine = document.getElementById('modal-fine');
+      const modalJunctionHud = document.getElementById('modal-junction-hud');
+      const modalConfHud = document.getElementById('modal-conf-hud');
+      const modalEvidenceImg = document.getElementById('modal-evidence-img');
+      const modalDispatchBtn = document.getElementById('modal-dispatch-btn');
+      let activeRow = null;
+
+      const fineMap = {
+        'No Helmet': '₹1,000',
+        'Triple Riding': '₹1,500',
+        'Wrong Lane': '₹2,000'
+      };
+
+      function openCitationModal(row) {
+        activeRow = row;
+        const cells = row.querySelectorAll('td');
+        const plate = row.dataset.plate;
+        const violation = row.dataset.violation;
+        const vehicle = cells[1].textContent.trim();
+        const junction = cells[3].textContent.trim();
+        const conf = cells[4].textContent.trim();
+        const timestamp = cells[5].textContent.trim();
+        const isIssued = !row.querySelector('.issue-row-btn');
+
+        modalPlate.textContent = plate;
+        modalBadge.textContent = violation;
+        modalVehicle.textContent = vehicle;
+        modalFine.textContent = fineMap[violation] || '₹1,000';
+        modalJunctionHud.textContent = junction.toUpperCase() + ' · ' + timestamp;
+        modalConfHud.textContent = 'YOLOv8x · ' + conf;
+        modalEvidenceImg.src = junction.includes('MG Road')
+          ? 'https://lh3.googleusercontent.com/aida/ALJJyrCR0t94b3epZdEqGW8BtJ-9NgI5HpiibKpK7_ba-QRD8lC1Vu9OMLD3JZT50s4Iuzc-lG-xWhmKx1Vbq4V18z16NSB87aVYzvmgAkp3hDMWwZ2etMds_zWGEScabwxHC7PwdE3xeM4VC84P6R5KUB3QGeNPFZJU_Fwxc3KlqaL82-s9_IFnMh7m2Bkzjo4giwdtP2f-yNev2G77D8ud5KwczPiwW6SyxZ2XX76Bj2NBRMc2pnq8I8mIp7U9n2xo'
+          : 'https://lh3.googleusercontent.com/aida/ALJJyrAo2r6eTNN3-q130LGLeI0cwWAKeell9BXmbQpGE9PUYHqCYmDJ_ycqJqwQpwFR_bG7zjg5DjwZzxB9M7GuuZeUl-YujdpeOEoMFynENbwplq2doW9Un4D_eApikiVQ9CuClazKecOlbUCj_uqF3D_1ZlwGeePXdNoMmhuJfbB2P0j_zT08NFhJI2oGOyObDz_oLrd-OfkEmtdSxg_XfHCMt5fecoQpnfXEjRbjzIm6o5cWbJnpQ9xIsyVdX6V3ZMTp';
+
+        modalDispatchBtn.hidden = isIssued;
+        modal.hidden = false;
+      }
+
+      function closeCitationModal() {
+        modal.hidden = true;
+        activeRow = null;
+      }
+
+      document.getElementById('close-citation-modal-btn').addEventListener('click', closeCitationModal);
+      document.getElementById('modal-close-secondary-btn').addEventListener('click', closeCitationModal);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeCitationModal();
+      });
+
+      modalDispatchBtn.addEventListener('click', () => {
+        if (activeRow) {
+          markRowIssued(activeRow);
+        }
+        closeCitationModal();
+      });
+
+      rows.forEach(row => {
+        row.classList.add('cursor-pointer');
+        row.addEventListener('click', (e) => {
+          if (e.target.closest('.issue-row-btn')) return;
+          openCitationModal(row);
+        });
+      });
+
+      document.querySelectorAll('.issue-row-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          markRowIssued(btn.closest('tr'));
+        });
+      });
+
+      document.getElementById('batch-dispatch-btn').addEventListener('click', () => {
+        let count = 0;
+        rows.forEach(row => {
+          if (!row.hidden && row.querySelector('.issue-row-btn')) {
+            markRowIssued(row);
+            count++;
+          }
+        });
+        if (count > 0) {
+          showToast('Dispatched ' + count + ' pending e-challan' + (count > 1 ? 's' : '') + ' to Supabase.');
+        } else {
+          showToast('All visible violations are already synced.');
+        }
+      });
+
+      document.querySelectorAll('.cam-switch-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetCam = btn.dataset.cam === 'mgroad' ? 'MG Road' : 'Silk Board';
+          currentCam = currentCam === targetCam ? 'all' : targetCam;
+          document.querySelectorAll('.cam-switch-btn').forEach(b => {
+            b.classList.remove('bg-dark-surface-container-low', 'text-dark-primary', 'shadow-sm');
+            b.classList.add('text-dark-on-surface-variant');
+          });
+          if (currentCam !== 'all') {
+            btn.classList.add('bg-dark-surface-container-low', 'text-dark-primary', 'shadow-sm');
+            btn.classList.remove('text-dark-on-surface-variant');
+            showToast('Filtered log to ' + btn.textContent.trim());
+          } else {
+            showToast('Showing violations across all cameras.');
+          }
+          applyFilters();
+        });
+      });
+
+      document.getElementById('export-csv-btn').addEventListener('click', () => {
+        showToast('Exported filtered vehicle log to CSV.');
+      });
+    })();
+  </script>
+
+
+</body></html>

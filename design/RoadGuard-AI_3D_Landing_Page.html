@@ -1,0 +1,407 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RoadGuard-AI — 3D Editorial Traffic Enforcement</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1341b2225bed548b===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#1F108E',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#3730A3',
+        'light-on-primary-container': '#E2DFFF',
+        'light-secondary': '#A73A00',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#FFDBCE',
+        'light-on-secondary-container': '#571A00',
+        'light-tertiary': '#511C00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#752C00',
+        'light-on-tertiary-container': '#FFDBCC',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F7F7FA',
+        'light-on-background': '#1B1B22',
+        'light-surface': '#FCF8FF',
+        'light-surface-dim': '#DCD8E3',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F6F2FC',
+        'light-surface-container': '#F0ECF6',
+        'light-surface-container-high': '#EAE6F1',
+        'light-surface-container-highest': '#E4E1EB',
+        'light-on-surface': '#1B1B22',
+        'light-surface-variant': '#E4E0F1',
+        'light-on-surface-variant': '#464553',
+        'light-outline': '#777584',
+        'light-outline-variant': '#C8C4D5',
+        'light-inverse-surface': '#303037',
+        'light-inverse-on-surface': '#F3EFF9',
+        'light-inverse-primary': '#C3C0FF',
+        'dark-primary': '#C3C0FF',
+        'dark-on-primary': '#231691',
+        'dark-primary-container': '#3730A3',
+        'dark-on-primary-container': '#E2DFFF',
+        'dark-secondary': '#FFB599',
+        'dark-on-secondary': '#5A1C00',
+        'dark-secondary-container': '#F66018',
+        'dark-on-secondary-container': '#2A2A2A',
+        'dark-tertiary': '#FFB694',
+        'dark-on-tertiary': '#571F00',
+        'dark-tertiary-container': '#752C00',
+        'dark-on-tertiary-container': '#FFDBCC',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#13131A',
+        'dark-on-background': '#E4E1EB',
+        'dark-surface': '#13131A',
+        'dark-surface-dim': '#13131A',
+        'dark-surface-bright': '#393840',
+        'dark-surface-container-lowest': '#0E0D14',
+        'dark-surface-container-low': '#1B1B22',
+        'dark-surface-container': '#1F1F26',
+        'dark-surface-container-high': '#2A2931',
+        'dark-surface-container-highest': '#35343C',
+        'dark-on-surface': '#E4E1EB',
+        'dark-surface-variant': '#464553',
+        'dark-on-surface-variant': '#C8C4D5',
+        'dark-outline': '#918F9E',
+        'dark-outline-variant': '#464553',
+        'dark-inverse-surface': '#E4E1EB',
+        'dark-inverse-on-surface': '#303037',
+        'dark-inverse-primary': '#544FC0',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Cormorant Garamond"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Cormorant Garamond"', 'sans-serif'],
+        'body': ['"Montserrat"', 'sans-serif'],
+        'label': ['"Montserrat"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+        'mono-lg': ['18px', { lineHeight: '24px', letterSpacing: '0.5px', fontWeight: '700' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0.25px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+        'scan-sweep': '2800ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'scan-sweep': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'scan-sweep': 'linear',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+
+    .perspective-stage {
+      perspective: 1200px;
+    }
+
+    .scene-3d {
+      transform-style: preserve-3d;
+      transition: transform 240ms cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    @keyframes float3d {
+      0%, 100% { transform: translateZ(42px) translateY(0px); }
+      50% { transform: translateZ(42px) translateY(-6px); }
+    }
+
+    .animate-float-3d {
+      animation: float3d 3200ms ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .animate-float-3d,
+      .scene-3d {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-dark-background text-dark-on-background font-body antialiased">
+
+  <div class="min-h-screen flex flex-col">
+    <!-- Minimalist Editorial Top Bar (Inspired by Reference) -->
+    <header class="bg-dark-surface-container-lowest border-b border-dark-outline-variant sticky top-0 z-40">
+      <div class="max-w-7xl mx-auto px-gutter-xl py-gutter-md flex items-center justify-between gap-gutter-lg">
+        <!-- Left: Brand Emblem -->
+        <a href="#top" class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded bg-dark-primary-container flex items-center justify-center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path d="M12 2L4 5.5V11.5C4 16.5 7.4 21.1 12 22.5C16.6 21.1 20 16.5 20 11.5V5.5L12 2Z" stroke="#E2DFFF" stroke-width="1.8" stroke-linejoin="round"></path>
+              <circle cx="12" cy="11.5" r="3" stroke="#FFB599" stroke-width="1.8"></circle>
+            </svg>
+          </div>
+          <span data-design-text-token="label-md" class="font-mono text-label-md text-dark-on-surface tracking-widest uppercase">RoadGuard-AI</span>
+        </a>
+
+        <!-- Center: Stack Wordmarks (Analogous to Brand Strip in Reference) -->
+        <div class="hidden md:flex items-center gap-gutter-xl text-dark-on-surface-variant">
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase tracking-wider">YOLOv8x</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase tracking-wider">PaddleOCR</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase tracking-wider">FastAPI</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase tracking-wider">React</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm uppercase tracking-wider">Supabase</span>
+        </div>
+
+        <!-- Right: Navigate & Primary Action -->
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../violation-analytics/ViolationAnalytics.html" class="hidden sm:inline-flex items-center gap-gutter-xs font-mono text-label-sm text-dark-on-surface-variant hover:text-dark-on-surface uppercase tracking-wider">
+            <span data-design-text-token="label-sm">Analytics</span>
+          </a>
+          <a href="../live-camera-monitor/LiveCameraMonitor.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-label text-label-sm hover:bg-dark-inverse-primary transition-colors duration-state-change uppercase tracking-wider">
+            <span data-design-text-token="label-sm">Launch Monitor</span>
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <main id="top" class="flex-1 flex flex-col">
+      <!-- Top Cinematic Dark Hero Strip -->
+      <section class="relative border-b border-dark-outline-variant bg-dark-surface-container-lowest overflow-hidden">
+        <div class="max-w-7xl mx-auto px-gutter-xl py-section grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <!-- Left: Editorial Headline -->
+          <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+            <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-secondary uppercase tracking-widest">Autonomous Corridor Enforcement</span>
+            <h1 data-component-id="typography-display" data-component-type="typography" data-component-variant="display" data-design-text-token="display-lg" class="font-headline text-display-lg text-dark-on-surface text-balance">Every detection is intentional, every frame built for safer roads.</h1>
+          </div>
+
+          <!-- Right: Editorial Intro & CTA (Matching Reference Top-Right Block) -->
+          <div class="lg:col-span-5 flex flex-col items-start gap-gutter-md border-l border-dark-outline-variant pl-gutter-xl">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-dark-on-surface-variant text-pretty">
+              Built on YOLOv8x object tracking, PaddleOCR plate extraction, FastAPI streaming, and Supabase realtime citations for modern traffic officers.
+            </p>
+            <a href="../live-camera-monitor/LiveCameraMonitor.html" class="inline-flex items-center gap-gutter-sm font-mono text-label-md text-dark-on-surface hover:text-dark-primary uppercase tracking-widest transition-colors duration-state-change">
+              <span data-design-text-token="label-md">Start Live Monitor</span>
+              <span class="material-symbols-outlined text-title-md">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Numbered 01 / 03 Editorial 3D Split Showcase (Core Reference Composition) -->
+      <section class="flex-1 bg-dark-surface-container-low py-section flex flex-col justify-between">
+        <div class="max-w-7xl w-full mx-auto px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <!-- Left 6 Columns: Framed 3D Perspective Visual -->
+          <div class="lg:col-span-6 perspective-stage">
+            <div id="editorial-3d-frame" class="scene-3d relative rounded-md border border-dark-outline-variant bg-dark-surface-container-lowest p-gutter-sm shadow-2xl">
+              <div class="relative overflow-hidden rounded-sm aspect-video">
+                <img id="showcase-img" src="https://lh3.googleusercontent.com/aida/ALJJyrBBmzgdWOkVKZSKqFz0RQqa_QW67c4mC7R59ewL5h24a258z4O8qwR_QEPBNdyDmzXlXCeujq-9bO0No8iDbsM0QK9L59BF2HR2uSLTCyYzLP4px5Zbu1V9JbzLlUpG34Y5is20kqt1Q6oh3D_fzUQSbyIFVRf9zwDyaD7PgeVDk4BUIRNBxo9i4nx12JvyIB6AXsKpABQ24qzw51IbNjFKK4ppN1m4dvcBlWk4n_gSpfC7IHXX56KNPkDP35Sy" alt="3D isometric smart city traffic intersection with AI detection frames" class="w-full h-full object-cover" data-stitch-original-src="7b3f99f0f476a725===../../images/hero_3d_intersection.jpg">
+              </div>
+
+              <!-- Floating 3D Detection Chip -->
+              <div class="animate-float-3d hidden sm:flex items-center gap-gutter-md absolute -bottom-4 right-6 px-gutter-lg py-gutter-sm rounded bg-dark-surface-container-high border border-dark-secondary shadow-xl">
+                <span class="w-2.5 h-2.5 rounded-full bg-dark-secondary"></span>
+                <span id="showcase-chip" data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface tabular-nums">KA-01-MJ-4829 · 96.4%</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right 6 Columns: Numbered Index + Editorial Serif Title + Copy -->
+          <div class="lg:col-span-6 flex flex-col gap-gutter-lg lg:pl-gutter-xl">
+            <div class="flex items-center justify-between gap-gutter-md">
+              <span id="showcase-index" data-design-text-token="mono-md" class="font-mono text-mono-md text-dark-on-surface-variant tabular-nums">01 / 03</span>
+
+              <div class="flex items-center gap-gutter-xs" role="group" aria-label="Showcase chapters">
+                <button type="button" data-slide="0" class="slide-btn px-gutter-md py-gutter-xs rounded bg-dark-primary text-dark-on-primary font-mono text-label-sm">
+                  <span data-design-text-token="label-sm">01</span>
+                </button>
+                <button type="button" data-slide="1" class="slide-btn px-gutter-md py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface-variant font-mono text-label-sm hover:text-dark-on-surface">
+                  <span data-design-text-token="label-sm">02</span>
+                </button>
+                <button type="button" data-slide="2" class="slide-btn px-gutter-md py-gutter-xs rounded bg-dark-surface-container text-dark-on-surface-variant font-mono text-label-sm hover:text-dark-on-surface">
+                  <span data-design-text-token="label-sm">03</span>
+                </button>
+              </div>
+            </div>
+
+            <h2 id="showcase-title" data-design-text-token="display-lg" class="font-headline text-display-lg text-dark-on-surface">Detection</h2>
+
+            <p id="showcase-desc" data-design-text-token="body-lg" class="font-body text-body-lg text-dark-on-surface-variant text-pretty max-w-prose">
+              Every enforcement cycle begins on the road. YOLOv8x isolates helmetless riders, wrong-lane turns, and triple riding in real time across high-density urban intersections.
+            </p>
+
+            <div class="pt-gutter-sm flex flex-wrap items-center gap-gutter-md">
+              <a id="showcase-link" href="../live-camera-monitor/LiveCameraMonitor.html" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-label-md hover:border-dark-primary hover:text-dark-primary transition-colors duration-state-change">
+                <span id="showcase-link-text" data-design-text-token="label-md">Open Live Camera Monitor</span>
+                <span class="material-symbols-outlined text-title-md">north_east</span>
+              </a>
+            </div>
+
+            <!-- Subtle Bottom Progress Bar (Matching Reference) -->
+            <div class="w-full h-0.5 bg-dark-surface-container-highest rounded-full overflow-hidden mt-gutter-md">
+              <div id="showcase-progress" class="h-full w-1/3 bg-dark-secondary transition-transform duration-surface-enter"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Minimal Dark Footer -->
+    <footer class="border-t border-dark-outline-variant bg-dark-surface-container-lowest">
+      <div class="max-w-7xl mx-auto px-gutter-xl py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+        <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-dark-on-surface-variant">RoadGuard-AI · PoorvaBR</span>
+        <div class="flex items-center gap-gutter-lg">
+          <a href="../live-camera-monitor/LiveCameraMonitor.html" class="font-label text-label-sm text-dark-on-surface-variant hover:text-dark-primary"><span data-design-text-token="label-sm">Live Feed</span></a>
+          <a href="../detected-vehicles-log/DetectedVehiclesLog.html" class="font-label text-label-sm text-dark-on-surface-variant hover:text-dark-primary"><span data-design-text-token="label-sm">Vehicles Log</span></a>
+          <a href="../violation-analytics/ViolationAnalytics.html" class="font-label text-label-sm text-dark-on-surface-variant hover:text-dark-primary"><span data-design-text-token="label-sm">Analytics</span></a>
+          <a href="../system-settings/SystemSettings.html" class="font-label text-label-sm text-dark-on-surface-variant hover:text-dark-primary"><span data-design-text-token="label-sm">Settings</span></a>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script data-stitch-original-script="7b3f99f0f476a725===../../images/hero_3d_intersection.jpg|||becaa35655ca8d8a===../../images/architecture_3d_stack.jpg|||1d5dbcd137d87697===../../images/plate_crop_ka01.jpg">
+    (function () {
+      const stage = document.getElementById('editorial-3d-frame');
+      if (stage && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stage.addEventListener('mousemove', (e) => {
+          const rect = stage.getBoundingClientRect();
+          const x = (e.clientX - rect.left) / rect.width - 0.5;
+          const y = (e.clientY - rect.top) / rect.height - 0.5;
+          stage.style.transform = `rotateY(${x * 8}deg) rotateX(${-y * 8}deg)`;
+        });
+        stage.addEventListener('mouseleave', () => {
+          stage.style.transform = 'rotateY(0deg) rotateX(0deg)';
+        });
+      }
+
+      const slides = [
+        {
+          index: '01 / 03',
+          title: 'Detection',
+          desc: 'Every enforcement cycle begins on the road. YOLOv8x isolates helmetless riders, wrong-lane turns, and triple riding in real time across high-density urban intersections.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrBBmzgdWOkVKZSKqFz0RQqa_QW67c4mC7R59ewL5h24a258z4O8qwR_QEPBNdyDmzXlXCeujq-9bO0No8iDbsM0QK9L59BF2HR2uSLTCyYzLP4px5Zbu1V9JbzLlUpG34Y5is20kqt1Q6oh3D_fzUQSbyIFVRf9zwDyaD7PgeVDk4BUIRNBxo9i4nx12JvyIB6AXsKpABQ24qzw51IbNjFKK4ppN1m4dvcBlWk4n_gSpfC7IHXX56KNPkDP35Sy',
+          chip: 'KA-01-MJ-4829 · 96.4%',
+          link: '../live-camera-monitor/LiveCameraMonitor.html',
+          linkText: 'Open Live Camera Monitor',
+          progress: 'translateX(0%)'
+        },
+        {
+          index: '02 / 03',
+          title: 'Architecture',
+          desc: 'A decoupled FastAPI inference pipeline processes 28 FPS streams, pairs PaddleOCR plate crops with bounding boxes, and streams events directly to React.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrDpK5Z2Jvpgc5O0X6kcDtVm3jQJl8E4_l5dfQdaEbd0rIh-sqyEsBxRhDiU40V_fFlqR3lWme6AOpvXY8-yLT9w3zmSjZQ2dXXQHArMAEf5z7zNMsMfjgYQBlGhJpLrYyY5ON2JaYSR_t7gXcGTQoz8Vw4luXbB7-fpDOxJHfewvgOQQuo36vZuIYXizWjU09x75fRAX65lLMc_SlmO4U9jo-p57qJ9dDaxgynX0ue5TqDapEICH0FTkRcPSaNMC6o',
+          chip: 'FastAPI · 18 ms latency',
+          link: '../violation-analytics/ViolationAnalytics.html',
+          linkText: 'Explore Violation Analytics',
+          progress: 'translateX(100%)'
+        },
+        {
+          index: '03 / 03',
+          title: 'Enforcement',
+          desc: 'Verified citations and cropped license plate evidence sync automatically to Supabase, giving traffic officers a searchable, audit-ready violation log.',
+          img: 'https://lh3.googleusercontent.com/aida/ALJJyrD378CKm0UcnbIfpvepqB65ySmb2VeqmJPOpJMdwL_xNbtHGfleBVJvVEyHovWT_cVfe_GQBX60xGc-StqD6ZaTftgj86f_5-NJP0xovPEDO2C_8XUHFzD7ROBUXU3TG-M8XMSU2s1JyxS4ybt_n5n7saHceXESGlFHWjccoFlVt4c_0y4hnH4oBt7U0kuvzHJG6Mu88DBP8_lygwWddsQhhVkavhODhrjNd3Dn73M0DuxhX2FUG8s5sw',
+          chip: 'Supabase · 98 Citations Synced',
+          link: '../detected-vehicles-log/DetectedVehiclesLog.html',
+          linkText: 'View Detected Vehicles Log',
+          progress: 'translateX(200%)'
+        }
+      ];
+
+      document.querySelectorAll('.slide-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const s = slides[Number(btn.dataset.slide)];
+          if (!s) return;
+          document.getElementById('showcase-index').textContent = s.index;
+          document.getElementById('showcase-title').textContent = s.title;
+          document.getElementById('showcase-desc').textContent = s.desc;
+          document.getElementById('showcase-img').src = s.img;
+          document.getElementById('showcase-chip').textContent = s.chip;
+          document.getElementById('showcase-link').href = s.link;
+          document.getElementById('showcase-link-text').textContent = s.linkText;
+          document.getElementById('showcase-progress').style.transform = s.progress;
+
+          document.querySelectorAll('.slide-btn').forEach(b => {
+            b.classList.remove('bg-dark-primary', 'text-dark-on-primary');
+            b.classList.add('bg-dark-surface-container', 'text-dark-on-surface-variant');
+          });
+          btn.classList.add('bg-dark-primary', 'text-dark-on-primary');
+          btn.classList.remove('bg-dark-surface-container', 'text-dark-on-surface-variant');
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

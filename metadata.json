@@ -1,0 +1,6 @@
+{
+  "name": "RoadGuard-AI",
+  "description": "3D editorial landing page and Bengaluru smart traffic enforcement command console with live camera monitoring, AI violation scanning, detected vehicles log, analytics, and system settings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
