@@ -367,8 +367,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   </div>
                   <div className="w-full h-3 rounded-full bg-dark-surface-container overflow-hidden">
                     <div
-                      className={`h-full rounded-full transition-all ${
-                        camId === 'silkboard' ? 'bg-dark-secondary' : 'bg-dark-primary'
+                      className={`animate-bar-x h-full rounded-full transition-all ${
+                        camId === 'silkboard'
+                          ? 'bg-gradient-to-r from-dark-secondary-container to-dark-secondary'
+                          : 'bg-gradient-to-r from-dark-primary-container to-dark-primary'
                       }`}
                       style={{ width: `${pct}%` }}
                     />
@@ -379,7 +381,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
           </div>
         </article>
 
-        <article className="lg:col-span-5 rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-5 sm:p-6 flex flex-col gap-4">
+        <article className="card-lift lg:col-span-5 rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-5 sm:p-6 flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-headline text-xl font-bold text-dark-on-surface">
@@ -529,11 +531,11 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                     className="cursor-pointer"
                     opacity={hoveredIdx === null || isHovered ? 1 : 0.6}
                   >
-                    <rect className="chart-bar" x={x} y={baseY - h1} width={barW} height={h1} fill={CATEGORY_COLORS.Safety} />
-                    <rect className="chart-bar" x={x} y={baseY - h1 - h2} width={barW} height={h2} fill={CATEGORY_COLORS['Lane & Signal']} />
-                    <rect className="chart-bar" x={x} y={baseY - h1 - h2 - h3} width={barW} height={h3} fill={CATEGORY_COLORS['Speed & Driving']} />
-                    <rect className="chart-bar" x={x} y={baseY - h1 - h2 - h3 - h4} width={barW} height={h4} fill={CATEGORY_COLORS['Parking & Zone']} />
-                    <rect className="chart-bar" x={x} y={baseY - h1 - h2 - h3 - h4 - h5} width={barW} height={h5} rx={3} fill={CATEGORY_COLORS['Vehicle & Plate']} />
+                    <rect className="chart-bar" style={{ animationDelay: `${idx * 45}ms` }} x={x} y={baseY - h1} width={barW} height={h1} fill={CATEGORY_COLORS.Safety} />
+                    <rect className="chart-bar" style={{ animationDelay: `${idx * 45 + 30}ms` }} x={x} y={baseY - h1 - h2} width={barW} height={h2} fill={CATEGORY_COLORS['Lane & Signal']} />
+                    <rect className="chart-bar" style={{ animationDelay: `${idx * 45 + 60}ms` }} x={x} y={baseY - h1 - h2 - h3} width={barW} height={h3} fill={CATEGORY_COLORS['Speed & Driving']} />
+                    <rect className="chart-bar" style={{ animationDelay: `${idx * 45 + 90}ms` }} x={x} y={baseY - h1 - h2 - h3 - h4} width={barW} height={h4} fill={CATEGORY_COLORS['Parking & Zone']} />
+                    <rect className="chart-bar" style={{ animationDelay: `${idx * 45 + 120}ms` }} x={x} y={baseY - h1 - h2 - h3 - h4 - h5} width={barW} height={h5} rx={3} fill={CATEGORY_COLORS['Vehicle & Plate']} />
                     <text
                       x={x + barW / 2}
                       y={232}
@@ -571,7 +573,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               aria-label="Violation category breakdown donut chart"
             >
               <circle cx="88" cy="88" r="62" fill="none" stroke="#2A2931" strokeWidth="20" />
-              {donutSegments.map((seg) => (
+              {donutSegments.map((seg, idx) => (
                 <circle
                   key={seg.category}
                   cx="88"
@@ -583,6 +585,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
                   strokeDasharray={`${seg.stroke} ${circumference}`}
                   strokeDashoffset={seg.offset}
                   transform="rotate(-90 88 88)"
+                  className="animate-donut-draw cursor-pointer"
+                  style={{ animationDelay: `${idx * 75}ms` }}
                 />
               ))}
               <text

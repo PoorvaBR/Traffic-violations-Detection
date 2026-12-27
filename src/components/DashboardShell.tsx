@@ -59,14 +59,14 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   key={item.view}
                   type="button"
                   onClick={() => onNavigate(item.view)}
-                  className={`w-full flex flex-col items-center gap-1 py-2.5 px-1 rounded-[14px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
+                  className={`group w-full flex flex-col items-center gap-1 py-2.5 px-1 rounded-[14px] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
                     isActive
-                      ? 'bg-dark-primary text-dark-on-primary'
+                      ? 'bg-dark-primary text-dark-on-primary shadow-md shadow-dark-primary/25'
                       : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
                   }`}
                 >
                   <span
-                    className={`material-symbols-outlined text-[20px] ${
+                    className={`material-symbols-outlined text-[20px] transition-transform duration-200 group-hover:scale-110 ${
                       isActive ? 'material-symbols-filled' : ''
                     }`}
                     aria-hidden="true"
@@ -86,8 +86,11 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           <span
             role="status"
             aria-label="Workspace synced"
-            className="inline-block w-2.5 h-2.5 rounded-full bg-success"
-          />
+            className="relative flex h-2.5 w-2.5"
+          >
+            <span className="animate-radar-ping absolute inline-flex h-full w-full rounded-full bg-success" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-success" />
+          </span>
           <span className="font-mono text-[11px] text-dark-on-surface-variant">Synced</span>
         </div>
       </aside>
@@ -157,7 +160,9 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           </div>
         </header>
 
-        <main className="flex-1 min-w-0">{children}</main>
+        <main key={activeView} className="flex-1 min-w-0 animate-view-enter">
+          {children}
+        </main>
       </div>
 
       {/* Mobile Bottom Navigation */}

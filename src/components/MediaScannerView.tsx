@@ -630,9 +630,23 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 className="block w-full h-auto"
                 fallbackTitle="Scan Preview"
               />
-              <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-dark-secondary/80 animate-scan-sweep-sm" />
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-dark-secondary/30 via-dark-secondary/5 to-transparent border-t border-dark-secondary/80 animate-scan-sweep-sm" />
 
-              <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface z-30">
+              {isScanning && (
+                <div className="pointer-events-none absolute inset-0 bg-dark-surface-container-lowest/35 flex items-center justify-center z-20">
+                  <div className="relative w-28 h-28 flex items-center justify-center">
+                    <svg viewBox="0 0 120 120" className="w-28 h-28 animate-radar-spin" aria-hidden="true">
+                      <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(195,192,255,0.22)" strokeWidth="1.5" strokeDasharray="6 6" />
+                      <circle cx="60" cy="60" r="36" fill="none" stroke="rgba(255,181,153,0.45)" strokeWidth="2" strokeDasharray="60 180" strokeLinecap="round" />
+                    </svg>
+                    <span className="absolute inline-flex h-3 w-3 rounded-full bg-dark-secondary">
+                      <span className="animate-radar-ping absolute inline-flex h-full w-full rounded-full bg-dark-secondary" />
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="absolute top-3 left-3 px-3 py-1 rounded-lg bg-dark-surface-container-lowest/90 backdrop-blur-sm text-dark-on-surface z-30">
                 <span className="font-mono text-[11px] font-medium tabular-nums">{statusLabel}</span>
               </div>
 
@@ -691,6 +705,14 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                     >
                       {d.violationType.toUpperCase()} · {d.confidence.toFixed(0)}%
                     </span>
+                    {isSelected && (
+                      <>
+                        <span className="pointer-events-none absolute -top-1 -left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-white animate-corner-glow" />
+                        <span className="pointer-events-none absolute -top-1 -right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-white animate-corner-glow" />
+                        <span className="pointer-events-none absolute -bottom-1 -left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-white animate-corner-glow" />
+                        <span className="pointer-events-none absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-white animate-corner-glow" />
+                      </>
+                    )}
                   </button>
                 );
               })}
@@ -781,7 +803,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                       setSelectedDetectionId(item.id);
                       if (item.imageUrl) setPreviewUrl(item.imageUrl);
                     }}
-                    className={`w-full text-left p-3 rounded-lg border flex items-center gap-3 transition-colors cursor-pointer ${
+                    className={`card-lift w-full text-left p-3 rounded-lg border flex items-center gap-3 cursor-pointer ${
                       isSelected
                         ? 'border-dark-primary bg-dark-surface-container-high'
                         : 'border-dark-outline-variant bg-dark-surface-container hover:border-dark-primary/50'

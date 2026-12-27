@@ -198,15 +198,15 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
               fallbackTitle={camera.junctionName}
             />
 
-            {/* Animated Scan-Sweep Line */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-dark-secondary/80 animate-scan-sweep" />
+            {/* Animated Scan-Sweep Beam */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-14 bg-gradient-to-b from-dark-secondary/30 via-dark-secondary/5 to-transparent border-t border-dark-secondary/80 animate-scan-sweep" />
 
             {/* Top-Left Camera HUD */}
-            <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-surface-container-lowest/90 text-dark-on-surface">
-              <span
-                className="inline-block w-2 h-2 rounded-full bg-dark-secondary"
-                aria-hidden="true"
-              />
+            <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-surface-container-lowest/90 backdrop-blur-sm text-dark-on-surface">
+              <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+                <span className="animate-radar-ping absolute inline-flex h-full w-full rounded-full bg-dark-secondary" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-dark-secondary" />
+              </span>
               <span className="font-mono text-[11px] sm:text-xs font-medium tabular-nums whitespace-nowrap">
                 {camera.hudLabel}
               </span>
@@ -269,9 +269,15 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                         {v.violationType.toUpperCase()} · {v.confidence.toFixed(0)}%
                       </span>
                       {isSelected && (
-                        <span className="absolute -bottom-5 left-0 px-1.5 py-0.5 rounded-[4px] bg-dark-surface-container-lowest/95 text-dark-on-surface whitespace-nowrap font-mono text-[10px] font-medium tabular-nums">
-                          {v.plate}
-                        </span>
+                        <>
+                          <span className="pointer-events-none absolute -top-1 -left-1 w-2.5 h-2.5 border-t-2 border-l-2 border-white animate-corner-glow" />
+                          <span className="pointer-events-none absolute -top-1 -right-1 w-2.5 h-2.5 border-t-2 border-r-2 border-white animate-corner-glow" />
+                          <span className="pointer-events-none absolute -bottom-1 -left-1 w-2.5 h-2.5 border-b-2 border-l-2 border-white animate-corner-glow" />
+                          <span className="pointer-events-none absolute -bottom-1 -right-1 w-2.5 h-2.5 border-b-2 border-r-2 border-white animate-corner-glow" />
+                          <span className="absolute -bottom-5 left-0 px-1.5 py-0.5 rounded-[4px] bg-dark-surface-container-lowest/95 text-dark-on-surface whitespace-nowrap font-mono text-[10px] font-medium tabular-nums">
+                            {v.plate}
+                          </span>
+                        </>
                       )}
                     </button>
                   );
@@ -320,7 +326,12 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 onClick={() => void handleScanCurrentFrame()}
                 className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                <span
+                  className={`material-symbols-outlined text-[16px] ${
+                    isScanningFrame ? 'animate-radar-spin' : ''
+                  }`}
+                  aria-hidden="true"
+                >
                   radar
                 </span>
                 <span>{isScanningFrame ? 'Scanning Frame…' : 'Detect All on Frame'}</span>
@@ -339,7 +350,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
 
         {/* 3-Card KPI Metric Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
-          <article className="h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
+          <article className="card-lift h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
             <header className="flex items-center justify-between gap-2">
               <h2 className="font-label text-xs font-semibold text-dark-on-surface-variant">
                 Violations Today
@@ -351,17 +362,29 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 warning
               </span>
             </header>
-            <div>
-              <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
-                {totalToday}
-              </p>
-              <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
-                {coveredRuleCount} of {ALL_VIOLATION_TYPES.length} rules triggered
-              </p>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
+                  {totalToday}
+                </p>
+                <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
+                  {coveredRuleCount} of {ALL_VIOLATION_TYPES.length} rules triggered
+                </p>
+              </div>
+              <svg width="56" height="26" viewBox="0 0 56 26" fill="none" aria-hidden="true" className="shrink-0">
+                <polyline
+                  points="2,21 12,18 20,20 30,11 40,14 48,7 54,4"
+                  stroke="#FFB599"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-spark-draw"
+                />
+              </svg>
             </div>
           </article>
 
-          <article className="h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
+          <article className="card-lift h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
             <header className="flex items-center justify-between gap-2">
               <h2 className="font-label text-xs font-semibold text-dark-on-surface-variant">
                 OCR Plate Match
@@ -373,17 +396,29 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 pin
               </span>
             </header>
-            <div>
-              <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
-                94.8%
-              </p>
-              <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
-                PaddleOCR v4 accuracy
-              </p>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
+                  94.8%
+                </p>
+                <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
+                  PaddleOCR v4 accuracy
+                </p>
+              </div>
+              <svg width="56" height="26" viewBox="0 0 56 26" fill="none" aria-hidden="true" className="shrink-0">
+                <polyline
+                  points="2,16 14,13 24,14 34,9 44,8 54,6"
+                  stroke="#C3C0FF"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-spark-draw"
+                />
+              </svg>
             </div>
           </article>
 
-          <article className="h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
+          <article className="card-lift h-full rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low p-4 flex flex-col justify-between gap-2">
             <header className="flex items-center justify-between gap-2">
               <h2 className="font-label text-xs font-semibold text-dark-on-surface-variant">
                 Citations Issued
@@ -395,13 +430,25 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 verified
               </span>
             </header>
-            <div>
-              <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
-                {issuedCount}
-              </p>
-              <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
-                Saved to local ledger
-              </p>
+            <div className="flex items-end justify-between gap-2">
+              <div>
+                <p className="font-headline text-3xl font-bold text-dark-on-surface tabular-nums leading-tight">
+                  {issuedCount}
+                </p>
+                <p className="font-body text-xs text-dark-on-surface-variant mt-0.5">
+                  Saved to local ledger
+                </p>
+              </div>
+              <svg width="56" height="26" viewBox="0 0 56 26" fill="none" aria-hidden="true" className="shrink-0">
+                <polyline
+                  points="2,22 12,19 22,16 32,12 42,9 54,5"
+                  stroke="#4ADE80"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="animate-spark-draw"
+                />
+              </svg>
             </div>
           </article>
         </div>
