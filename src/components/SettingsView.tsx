@@ -249,7 +249,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
             <button
               type="submit"
-              className="w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg bg-dark-primary text-dark-on-primary font-label text-sm font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer"
+              className="btn-glass-primary w-full inline-flex items-center justify-center px-4 py-2.5 rounded-lg font-label text-sm font-semibold cursor-pointer"
             >
               Save Configuration
             </button>
@@ -267,7 +267,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-4 py-2 rounded-lg bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold hover:bg-dark-tertiary-container hover:text-dark-on-tertiary-container transition-colors cursor-pointer"
+                className="btn-glass-secondary px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer"
               >
                 Reset Model Defaults
               </button>
@@ -293,13 +293,13 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={enableAllRules}
-              className="px-3.5 py-1.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer"
+              className="btn-glass px-3.5 py-1.5 rounded-lg font-label text-xs font-semibold cursor-pointer"
             >
               Enable All {ALL_VIOLATION_TYPES.length}
             </button>
             <button
               type="submit"
-              className="px-3.5 py-1.5 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer"
+              className="btn-glass-primary px-3.5 py-1.5 rounded-lg font-label text-xs font-semibold cursor-pointer"
             >
               Apply Rules
             </button>

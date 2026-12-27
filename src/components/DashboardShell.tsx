@@ -61,8 +61,8 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                   onClick={() => onNavigate(item.view)}
                   className={`group w-full flex flex-col items-center gap-1 py-2.5 px-1 rounded-[14px] transition-all duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
                     isActive
-                      ? 'bg-dark-primary text-dark-on-primary shadow-md shadow-dark-primary/25'
-                      : 'text-dark-on-surface-variant hover:bg-dark-surface-container hover:text-dark-on-surface'
+                      ? 'btn-glass-active-primary'
+                      : 'text-dark-on-surface-variant hover:bg-white/10 hover:text-white border border-transparent hover:border-white/20'
                   }`}
                 >
                   <span
@@ -124,7 +124,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
           {/* Camera Switcher & Primary Action */}
           <div className="flex flex-wrap items-center gap-3">
             <div
-              className="inline-flex items-center p-1 rounded-lg bg-dark-surface-container-high border border-dark-outline-variant gap-1"
+              className="inline-flex items-center p-1 rounded-xl bg-white/5 backdrop-blur-md border border-white/20 gap-1"
               role="group"
               aria-label="Active camera feed"
             >
@@ -135,10 +135,10 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
                     key={camId}
                     type="button"
                     onClick={() => onCameraChange(camId)}
-                    className={`px-3 py-1.5 rounded-[6px] font-label text-xs font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
+                    className={`px-3 py-1.5 rounded-lg font-label text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary ${
                       isSelected
-                        ? 'bg-dark-surface-container-low text-dark-primary shadow-sm'
-                        : 'text-dark-on-surface-variant hover:text-dark-on-surface'
+                        ? 'btn-glass-active-primary'
+                        : 'text-dark-on-surface hover:bg-white/10 border border-transparent transition-colors'
                     }`}
                   >
                     {CAMERAS[camId].shortLabel}
@@ -150,7 +150,7 @@ export const DashboardShell: React.FC<DashboardShellProps> = ({
             <button
               type="button"
               onClick={onPrimaryScanClick}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary"
+              className="btn-glass-primary inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-label text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-dark-primary"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 upload_file

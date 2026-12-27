@@ -20,7 +20,7 @@ import {
   ViolationRecord,
 } from './types';
 
-const STORAGE_VIOLATIONS_KEY = 'roadguard_violations_v3';
+const STORAGE_VIOLATIONS_KEY = 'roadguard_violations_v4';
 const STORAGE_SETTINGS_KEY = 'roadguard_settings_v3';
 const STORAGE_WATCHLIST_KEY = 'roadguard_watchlist_v1';
 

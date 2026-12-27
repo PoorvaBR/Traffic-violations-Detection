@@ -117,18 +117,55 @@ const VALID_SET = new Set<string>(ALL_VIOLATION_TYPES);
 const app = express();
 app.use(express.json({ limit: '15mb' }));
 
+app.use((err: { type?: string; status?: number }, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err?.type === 'entity.too.large' || err?.status === 413) {
+    res.status(413).json({ error: 'Uploaded image is too large. Please try a smaller photo.' });
+    return;
+  }
+  if (err instanceof SyntaxError && err.status === 400) {
+    res.status(400).json({ error: 'Invalid JSON request payload.' });
+    return;
+  }
+  next(err);
+});
+
 const configuredOrigins = (process.env.ALLOWED_ORIGINS ?? '')
   .split(',')
   .map((o) => o.trim().replace(/\/+$/, ''))
   .filter(Boolean);
 
+function isOriginAllowed(origin: string, hostHeader?: string): boolean {
+  const normalized = origin.replace(/\/+$/, '');
+  if (configuredOrigins.includes('*') || configuredOrigins.includes(normalized)) {
+    return true;
+  }
+  try {
+    const parsed = new URL(normalized);
+    if (hostHeader && parsed.host === hostHeader) {
+      return true;
+    }
+    if (
+      parsed.hostname === 'localhost' ||
+      parsed.hostname === '127.0.0.1' ||
+      (!isProduction && parsed.hostname.endsWith('.run.app'))
+    ) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 app.use('/api', (req, res, next) => {
   const origin = req.headers.origin;
   if (origin) {
-    const normalized = origin.replace(/\/+$/, '');
+    const forwardedHost = Array.isArray(req.headers['x-forwarded-host'])
+      ? req.headers['x-forwarded-host'][0]
+      : req.headers['x-forwarded-host'];
+    const hostHeader = (forwardedHost || req.headers.host || '').split(',')[0].trim();
     const allowAll = configuredOrigins.includes('*');
-    const isAllowed = allowAll || configuredOrigins.includes(normalized);
-    if (isAllowed) {
+    if (isOriginAllowed(origin, hostHeader)) {
       res.setHeader('Access-Control-Allow-Origin', allowAll ? '*' : origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -209,7 +246,14 @@ app.post('/api/scan-media', async (req, res) => {
         ? body.cameraLabel.trim().slice(0, 80)
         : 'Uploaded Frame';
 
-    const ensembleVerified = body.ensembleMode === 'verified';
+    const accuracyMode: 'strict' | 'verified' | 'fast' =
+      body.ensembleMode === 'strict'
+        ? 'strict'
+        : body.ensembleMode === 'fast'
+          ? 'fast'
+          : 'verified';
+    const ensembleVerified = accuracyMode !== 'fast';
+    const isStrictMode = accuracyMode === 'strict';
     const cvContext =
       body.cvMetrics && typeof body.cvMetrics === 'object'
         ? JSON.stringify(body.cvMetrics).slice(0, 240)
@@ -251,11 +295,14 @@ app.post('/api/scan-media', async (req, res) => {
 Precision rules:
 1. Only emit violation types from this enabled list: ${activeRules.join(', ')}.
 2. Emit ONLY violations you can visually confirm in the image — zero guessing on curbs, sidewalks, sky, or empty road.
-3. If a single vehicle commits multiple violations (for example, 3 riders without helmets on one motorcycle), emit a separate detection entry for EACH violation on that same vehicle with its exact full vehicle bounding box.
-4. For bounding boxes, use Gemini native box_2d format: [ymin, xmin, ymax, xmax] as integers normalized 0 to 1000 tightly enclosing the FULL vehicle INCLUDING all riders and wheels.
-5. Read license plates accurately (remove extra spaces only where appropriate, keep letters/digits clear). If genuinely unreadable or obscured, return "UNREADABLE".
-6. Confidence must be an integer from 65 to 99 reflecting real visual certainty.
-7. Return up to 14 distinct violations.`,
+3. For Triple Riding, you MUST visibly count 3 or more distinct people/heads on the SAME motorcycle. NEVER flag 2 riders as Triple Riding.
+4. For No Number Plate, ONLY emit it in a close-up where the plate mount is unmistakably empty. NEVER flag distant/small/blurry plates as No Number Plate — return plate "UNREADABLE" instead.
+5. On wide-angle overhead traffic photos, do NOT guess No Seatbelt, Phone While Driving, Tinted Glass, Overspeeding, Reckless Driving, or Wrong Side Driving unless the violation is unmistakably visible against lane markings/cabin glass.
+6. If a single vehicle commits multiple violations (for example, 3 riders without helmets on one motorcycle), emit a separate detection entry for EACH violation on that same vehicle with its exact full vehicle bounding box.
+7. For bounding boxes, use Gemini native box_2d format: [ymin, xmin, ymax, xmax] as integers normalized 0 to 1000 tightly enclosing the FULL vehicle INCLUDING all riders and wheels.
+8. Read license plates accurately (keep letters/digits clear). If genuinely unreadable or obscured, return "UNREADABLE".
+9. Confidence must be an integer from 65 to 99 reflecting real visual certainty.
+10. Return up to 14 distinct violations.`,
       input: [
         {
           type: 'image',
@@ -381,9 +428,41 @@ Precision rules:
         };
       });
 
-    let finalDetections: DetectionResult[] = applyClassAwareNms(sanitizedDetections, 0.55);
+    const riderDetailRules = new Set<ViolationType>([
+      'No Helmet',
+      'Triple Riding',
+      'No Seatbelt',
+      'Phone While Driving',
+      'Child Front-Seat / Lap',
+      'Sunroof Standing',
+    ]);
+
+    let preFiltered = sanitizedDetections;
+    let suppressedCount = 0;
+
+    if (isStrictMode) {
+      preFiltered = sanitizedDetections.filter((d) => {
+        const boxArea = d.box.width * d.box.height;
+        // Skip tiny distant vehicles where rider heads/cabins lack sufficient pixel detail
+        if (riderDetailRules.has(d.violationType) && boxArea < 40) {
+          suppressedCount += 1;
+          return false;
+        }
+        // Skip heavily cropped extreme bottom-edge cars where full vehicle/line context is off-frame
+        if (d.violationType === 'Zebra Crossing Stop' && d.box.top >= 88 && d.box.height < 12) {
+          suppressedCount += 1;
+          return false;
+        }
+        return true;
+      });
+    }
+
+    let finalDetections: DetectionResult[] = applyClassAwareNms(
+      preFiltered,
+      isStrictMode ? 0.5 : 0.55,
+    );
     let ensemblePasses = 1;
-    let suppressedCount = Math.max(0, sanitizedDetections.length - finalDetections.length);
+    suppressedCount += Math.max(0, preFiltered.length - finalDetections.length);
 
     if (ensembleVerified && finalDetections.length > 0) {
       try {
@@ -403,9 +482,9 @@ Precision rules:
 
         const verifierRes = await ai.interactions.create({
           model: 'gemini-3.5-flash-lite',
-          generation_config: { thinking_level: 'low' },
+          generation_config: { thinking_level: isStrictMode ? 'high' : 'low' },
           system_instruction:
-            'You are Stage 2 of RoadGuard-AI: an independent, skeptical traffic enforcement magistrate verifying candidate detections proposed by Stage 1. Inspect the image closely and for each candidate index decide: verdict ("Confirmed", "NeedsReview", or "Rejected"), consensusScore (integer 0-99), optional correctedPlate (if the visible plate differs), and a concise 1-sentence reason. Reject clear false positives (e.g. box on empty curb/road, No Number Plate when a plate is visible, helmeted rider flagged as No Helmet).',
+            'You are Stage 2 of RoadGuard-AI: an independent, skeptical traffic enforcement magistrate verifying candidate detections proposed by Stage 1. Inspect the image closely and for each candidate index decide: verdict ("Confirmed", "NeedsReview", or "Rejected"), consensusScore (integer 0-99), optional correctedPlate (if the visible plate differs), and a concise 1-sentence reason. STRICTLY REJECT false positives: box on empty curb/road, 2-rider bike flagged as Triple Riding, distant blurry plate flagged as No Number Plate, helmeted rider flagged as No Helmet (watch closely for black/matte/dark helmets that look like hair — if unsure, return NeedsReview or Rejected), normal-direction vehicle flagged as Wrong Side Driving, partially cropped extreme-edge vehicles where the violation cannot be conclusively proven, or unobservable cabin/speed claims (No Seatbelt, Phone While Driving, Overspeeding, Reckless Driving) on distant wide-angle frames. Only return "Confirmed" when the violation is unmistakably visible at clear resolution.',
           input: [
             { type: 'image', mime_type: mimeType, data: rawBase64 },
             {
@@ -469,6 +548,10 @@ Precision rules:
           finalDetections.forEach((det, idx) => {
             const v = vMap.get(idx);
             if (!v) {
+              if (isStrictMode) {
+                suppressedCount += 1;
+                return;
+              }
               verifiedList.push({ ...det, verified: false, ensembleScore: det.confidence });
               return;
             }
@@ -476,16 +559,21 @@ Precision rules:
               suppressedCount += 1;
               return;
             }
+            const consensus = clamp(Number(v.consensusScore) || 75, 40, 99);
+            const blend = Math.round((det.confidence + consensus) / 2);
+            if (isStrictMode && (v.verdict !== 'Confirmed' || consensus < 85 || blend < 85)) {
+              suppressedCount += 1;
+              return;
+            }
             const corrected =
               v.correctedPlate && v.correctedPlate.trim().length >= 4
                 ? v.correctedPlate.trim().toUpperCase().slice(0, 18)
                 : det.plate;
-            const blend = Math.round((det.confidence + clamp(Number(v.consensusScore) || 75, 40, 99)) / 2);
             verifiedList.push({
               ...det,
               plate: corrected,
               confidence: Number(clamp(blend, 60, 99.9).toFixed(1)),
-              ensembleScore: Number(clamp(Number(v.consensusScore) || det.confidence, 40, 99.9).toFixed(1)),
+              ensembleScore: Number(clamp(consensus, 40, 99.9).toFixed(1)),
               verified: v.verdict === 'Confirmed',
               verifierNote: String(v.reason || '').slice(0, 160),
             });
@@ -505,6 +593,7 @@ Precision rules:
       summary: String(parsed.summary || 'Analysis complete.').slice(0, 280),
       inferenceMs: totalElapsedMs,
       rulesChecked: activeRules.length,
+      accuracyMode,
       ensemblePasses,
       suppressedCount,
       detections: finalDetections,

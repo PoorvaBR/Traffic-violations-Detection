@@ -34,7 +34,7 @@ interface ScannedFrameChip {
 
 const IMAGE_EXT_RE = /\.(jpe?g|png|webp|avif|heic|heif|gif|bmp)$/i;
 const VIDEO_EXT_RE = /\.(mp4|webm|mov|m4v|3gp)$/i;
-const SCAN_TIMEOUT_MS = 65000;
+const SCAN_TIMEOUT_MS = 75000;
 
 function isImageFile(file: File): boolean {
   return file.type.startsWith('image/') || IMAGE_EXT_RE.test(file.name);
@@ -61,8 +61,8 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
   const [detections, setDetections] = useState<ScanDetection[]>(initialPreset.detections);
   const [frameStrip, setFrameStrip] = useState<ScannedFrameChip[]>([]);
   const [selectedDetectionId, setSelectedDetectionId] = useState<string | null>(null);
-  const [minConfidence, setMinConfidence] = useState<number>(60);
-  const [ensembleMode, setEnsembleMode] = useState<'verified' | 'fast'>('verified');
+  const [minConfidence, setMinConfidence] = useState<number>(80);
+  const [ensembleMode, setEnsembleMode] = useState<'strict' | 'verified' | 'fast'>('strict');
   const [frameQuality, setFrameQuality] = useState<FrameQualityMetrics | null>(null);
   const [lastSuppressed, setLastSuppressed] = useState<number>(0);
   const [isScanning, setIsScanning] = useState(false);
@@ -137,21 +137,48 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
     signal.addEventListener('abort', onExternalAbort, { once: true });
 
     try {
-      const response = await fetch(apiUrl('/api/scan-media'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageBase64: dataUrl,
-          mimeType,
-          cameraLabel: label,
-          enabledViolations,
-          ensembleMode,
-          cvMetrics,
-        }),
-        signal: controller.signal,
-      });
+      let response: Response | null = null;
+      let lastFetchErr: unknown = null;
 
-      const payload = (await response.json()) as {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          if (attempt > 0) {
+            await fetch(apiUrl('/api/health'), { signal: controller.signal }).catch(() => {});
+            await new Promise((r) => window.setTimeout(r, 1200));
+          }
+          response = await fetch(apiUrl('/api/scan-media'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              imageBase64: dataUrl,
+              mimeType,
+              cameraLabel: label,
+              enabledViolations,
+              ensembleMode,
+              cvMetrics,
+            }),
+            signal: controller.signal,
+          });
+          lastFetchErr = null;
+          break;
+        } catch (fetchErr) {
+          lastFetchErr = fetchErr;
+          if (
+            timedOut ||
+            (fetchErr instanceof DOMException && fetchErr.name === 'AbortError') ||
+            attempt === 1
+          ) {
+            throw fetchErr;
+          }
+        }
+      }
+
+      if (!response) {
+        throw lastFetchErr instanceof Error ? lastFetchErr : new Error('Failed to reach scan API.');
+      }
+
+      const rawText = await response.text();
+      let payload: {
         error?: string;
         summary?: string;
         inferenceMs?: number;
@@ -168,10 +195,17 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
           verifierNote?: string;
           ensembleScore?: number;
         }>;
-      };
+      } = {};
+      try {
+        payload = rawText ? (JSON.parse(rawText) as typeof payload) : {};
+      } catch {
+        if (!response.ok) {
+          throw new Error(`Server returned HTTP ${response.status}. Please retry in a few seconds.`);
+        }
+      }
 
       if (!response.ok) {
-        throw new Error(payload.error || 'Scan failed on server.');
+        throw new Error(payload.error || `Scan failed on server (HTTP ${response.status}).`);
       }
 
       const mapped: ScanDetection[] = (payload.detections ?? []).map((d, idx) => ({
@@ -205,6 +239,11 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
       }
       if (err instanceof DOMException && err.name === 'AbortError') {
         throw new Error('Scan cancelled.');
+      }
+      if (err instanceof TypeError && /fetch|network/i.test(err.message)) {
+        throw new Error(
+          'Could not reach the scan server. Please refresh the preview or try again in a few seconds.',
+        );
       }
       throw err;
     } finally {
@@ -292,8 +331,16 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
             });
           }
         } else {
-          setScanProgress(`Optimizing ${file.name} for fast scan…`);
-          const jpegDataUrl = await compressImageToJpeg(file, 1280, 0.82);
+          setScanProgress(
+            ensembleMode === 'strict'
+              ? `Encoding ${file.name} at high resolution (1600px)…`
+              : `Optimizing ${file.name} for fast scan…`,
+          );
+          const jpegDataUrl = await compressImageToJpeg(
+            file,
+            ensembleMode === 'strict' ? 1600 : 1280,
+            ensembleMode === 'strict' ? 0.9 : 0.82,
+          );
           targets.push({
             dataUrl: jpegDataUrl,
             mimeType: 'image/jpeg',
@@ -324,11 +371,23 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         const metrics = await analyzeFrameQuality(t.dataUrl);
         setFrameQuality(metrics);
 
+        const modeLabel =
+          ensembleMode === 'strict'
+            ? 'Max-accuracy 2-pass'
+            : ensembleMode === 'verified'
+              ? '2-pass ensemble'
+              : 'Fast pass';
+        const modeTag =
+          ensembleMode === 'strict'
+            ? 'MAX ACCURACY'
+            : ensembleMode === 'verified'
+              ? '2-PASS'
+              : 'FAST';
         setScanProgress(
-          `${ensembleMode === 'verified' ? '2-pass ensemble' : 'Fast pass'} on frame ${i + 1} of ${targets.length} (${t.frameRef})…`,
+          `${modeLabel} on frame ${i + 1} of ${targets.length} (${t.frameRef})…`,
         );
         setStatusLabel(
-          `SCANNING ${i + 1}/${targets.length} · ${enabledViolations.length} RULES · ${ensembleMode === 'verified' ? '2-PASS' : 'FAST'}`,
+          `SCANNING ${i + 1}/${targets.length} · ${enabledViolations.length} RULES · ${modeTag}`,
         );
 
         const result = await callScanApi(
@@ -360,7 +419,12 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
         watchSet.has(d.plate.toUpperCase()),
       ).length;
 
-      const passTag = maxPasses >= 2 ? '2-PASS ENSEMBLE' : '1-PASS';
+      const passTag =
+        ensembleMode === 'strict' && maxPasses >= 2
+          ? 'MAX ACCURACY GATE'
+          : maxPasses >= 2
+            ? '2-PASS ENSEMBLE'
+            : '1-PASS';
       const filteredTag = totalSuppressed > 0 ? ` · ${totalSuppressed} FILTERED` : '';
       setStatusLabel(
         `${passTag} · ${allDetections.length} DETECTION${allDetections.length === 1 ? '' : 'S'}${filteredTag} · ${(totalMs / 1000).toFixed(1)}s`,
@@ -496,7 +560,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 type="button"
                 disabled={isScanning}
                 onClick={() => fileInputRef.current?.click()}
-                className="px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-60"
+                className="btn-glass-primary px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55"
               >
                 {isScanning ? `Scanning (${elapsedSec}s)…` : 'Choose Image / Video'}
               </button>
@@ -504,7 +568,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 type="button"
                 disabled={isScanning}
                 onClick={() => cameraInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer disabled:opacity-60"
+                className="btn-glass inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55"
               >
                 <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                   photo_camera
@@ -515,7 +579,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 type="button"
                 disabled={isScanning}
                 onClick={() => runSamplePreset('full')}
-                className="px-4 py-2 rounded-lg bg-dark-secondary text-dark-on-secondary font-label text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60"
+                className="btn-glass-secondary px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55"
               >
                 Full {ALL_VIOLATION_TYPES.length}-Rule Audit
               </button>
@@ -523,7 +587,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 type="button"
                 disabled={isScanning}
                 onClick={() => runSamplePreset('silkboard')}
-                className="px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer disabled:opacity-60"
+                className="btn-glass px-3.5 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55"
               >
                 Silk Board Clip
               </button>
@@ -531,33 +595,54 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 type="button"
                 disabled={isScanning}
                 onClick={() => runSamplePreset('mgroad')}
-                className="px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary transition-colors cursor-pointer disabled:opacity-60"
+                className="btn-glass px-3.5 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55"
               >
                 MG Road Frame
               </button>
             </div>
 
-            <div className="inline-flex items-center p-0.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container-lowest gap-0.5 mt-1">
+            <div className="inline-flex flex-wrap items-center justify-center p-1 rounded-xl border border-white/20 bg-white/5 backdrop-blur-md gap-1 mt-1">
               <button
                 type="button"
                 disabled={isScanning}
-                onClick={() => setEnsembleMode('verified')}
-                className={`px-3 py-1 rounded-[6px] font-mono text-[10px] font-semibold tracking-wide transition-colors cursor-pointer disabled:opacity-60 ${
-                  ensembleMode === 'verified'
-                    ? 'bg-dark-primary/15 text-dark-primary border border-dark-primary/40'
-                    : 'text-dark-on-surface-variant hover:text-dark-on-surface border border-transparent'
+                onClick={() => {
+                  setEnsembleMode('strict');
+                  setMinConfidence((prev) => Math.max(prev, 80));
+                }}
+                className={`px-3 py-1.5 rounded-lg font-mono text-[10px] font-semibold tracking-wide cursor-pointer disabled:opacity-55 ${
+                  ensembleMode === 'strict'
+                    ? 'btn-glass-active-primary'
+                    : 'text-dark-on-surface hover:bg-white/10 border border-transparent transition-colors'
                 }`}
               >
-                2-Pass Ensemble (Verified)
+                Max Accuracy (Strict)
               </button>
               <button
                 type="button"
                 disabled={isScanning}
-                onClick={() => setEnsembleMode('fast')}
-                className={`px-3 py-1 rounded-[6px] font-mono text-[10px] font-semibold tracking-wide transition-colors cursor-pointer disabled:opacity-60 ${
+                onClick={() => {
+                  setEnsembleMode('verified');
+                  setMinConfidence(60);
+                }}
+                className={`px-3 py-1.5 rounded-lg font-mono text-[10px] font-semibold tracking-wide cursor-pointer disabled:opacity-55 ${
+                  ensembleMode === 'verified'
+                    ? 'btn-glass-active-primary'
+                    : 'text-dark-on-surface hover:bg-white/10 border border-transparent transition-colors'
+                }`}
+              >
+                2-Pass Balanced
+              </button>
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => {
+                  setEnsembleMode('fast');
+                  setMinConfidence(60);
+                }}
+                className={`px-3 py-1.5 rounded-lg font-mono text-[10px] font-semibold tracking-wide cursor-pointer disabled:opacity-55 ${
                   ensembleMode === 'fast'
-                    ? 'bg-dark-secondary/15 text-dark-secondary border border-dark-secondary/40'
-                    : 'text-dark-on-surface-variant hover:text-dark-on-surface border border-transparent'
+                    ? 'btn-glass-active-secondary'
+                    : 'text-dark-on-surface hover:bg-white/10 border border-transparent transition-colors'
                 }`}
               >
                 Fast Single Pass
@@ -572,7 +657,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={() => abortRef.current?.abort()}
-                  className="px-2.5 py-1 rounded-md border border-dark-outline-variant text-[11px] font-label font-semibold text-dark-on-surface-variant hover:text-dark-on-surface cursor-pointer"
+                  className="btn-glass px-2.5 py-1 rounded-md text-[11px] font-label font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -868,7 +953,7 @@ export const MediaScannerView: React.FC<MediaScannerViewProps> = ({
             type="button"
             disabled={isScanning || visibleDetections.length === 0 || synced}
             onClick={handleSyncResults}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-dark-primary text-dark-on-primary font-label text-sm font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+            className="btn-glass-primary w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg font-label text-sm font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
               {synced ? 'check_circle' : 'cloud_upload'}

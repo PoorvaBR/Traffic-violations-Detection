@@ -8,6 +8,7 @@ import {
 } from '../data/seed';
 import { CameraId, ViolationRecord, ViolationType } from '../types';
 import { apiUrl } from '../utils/api';
+import { analyzeFrameQuality } from '../utils/evidenceExport';
 import { SafeImage } from './BrandMark';
 import { CroppedImage } from './CroppedImage';
 
@@ -115,6 +116,8 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
         reader.readAsDataURL(blob);
       });
 
+      const cvMetrics = await analyzeFrameQuality(dataUrl);
+
       const res = await fetch(apiUrl('/api/scan-media'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -123,12 +126,16 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
           mimeType: blob.type || 'image/jpeg',
           cameraLabel: camera.junctionName,
           enabledViolations,
+          ensembleMode: 'strict',
+          cvMetrics,
         }),
       });
 
-      const payload = (await res.json()) as {
+      const rawText = await res.text();
+      let payload: {
         error?: string;
         summary?: string;
+        suppressedCount?: number;
         detections?: Array<{
           plate: string;
           vehicleClass: string;
@@ -136,16 +143,30 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
           confidence: number;
           notes: string;
           box: NonNullable<ViolationRecord['box']>;
+          verified?: boolean;
+          verifierNote?: string;
+          ensembleScore?: number;
         }>;
-      };
+      } = {};
+      try {
+        payload = rawText ? (JSON.parse(rawText) as typeof payload) : {};
+      } catch {
+        if (!res.ok) {
+          throw new Error(`Frame scan failed (HTTP ${res.status}).`);
+        }
+      }
 
       if (!res.ok) {
-        throw new Error(payload.error || 'Frame scan failed.');
+        throw new Error(payload.error || `Frame scan failed (HTTP ${res.status}).`);
       }
 
       const items = payload.detections ?? [];
+      const suppressed = payload.suppressedCount ?? 0;
       if (items.length === 0) {
-        onNotify(`Scanned ${camera.junctionName}: no new violations flagged.`, 'info');
+        onNotify(
+          `2-pass scan on ${camera.junctionName}: no verified violations found${suppressed > 0 ? ` (${suppressed} false positive(s) suppressed)` : ''}.`,
+          'info',
+        );
       } else {
         const nowText = `${new Date().toLocaleTimeString('en-IN', {
           hour12: false,
@@ -166,19 +187,26 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
           box: d.box,
           notes: d.notes,
           frameRef: 'Live Frame',
+          verified: d.verified,
+          verifierNote: d.verifierNote,
+          ensembleScore: d.ensembleScore,
         }));
         onAddViolations(records);
         setSelectedId(records[0].id);
         onNotify(
-          `Detected ${records.length} violation(s) on ${camera.shortLabel}.`,
+          `Verified ${records.length} violation(s) on ${camera.shortLabel}${suppressed > 0 ? ` (${suppressed} false positive(s) suppressed)` : ''}.`,
           'success',
         );
       }
     } catch (err) {
-      onNotify(
-        err instanceof Error ? err.message : 'Unable to scan current frame.',
-        'warning',
-      );
+      if (err instanceof TypeError && /fetch|network/i.test(err.message)) {
+        onNotify('Could not reach the scan server. Please try again in a few seconds.', 'warning');
+      } else {
+        onNotify(
+          err instanceof Error ? err.message : 'Unable to scan current frame.',
+          'warning',
+        );
+      }
     } finally {
       setIsScanningFrame(false);
     }
@@ -190,11 +218,11 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
       <section className="lg:col-span-8 flex flex-col gap-6 min-w-0">
         {/* Live Camera Feed Card */}
         <div className="rounded-[14px] border border-dark-outline-variant bg-dark-surface-container-low shadow-sm overflow-hidden">
-          <div className="relative w-full aspect-video bg-dark-surface-container-lowest overflow-hidden">
+          <div className="relative w-full bg-dark-surface-container-lowest overflow-hidden">
             <SafeImage
               src={camera.feedImage}
               alt={`Live traffic camera feed at ${camera.junctionName}`}
-              className="w-full h-full object-cover"
+              className="block w-full h-auto"
               fallbackTitle={camera.junctionName}
             />
 
@@ -228,7 +256,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
             {/* Interactive Bounding Boxes Layer */}
             {showBboxes && (
               <div className="absolute inset-0 pointer-events-none">
-                {visibleBoxes.map((v) => {
+                {visibleBoxes.map((v, idx) => {
                   if (!v.box) return null;
                   const meta = VIOLATION_META[v.violationType];
                   const isSelected = selected?.id === v.id;
@@ -244,6 +272,19 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                       : meta.tone === 'warning'
                         ? 'bg-amber-400 text-stone-950'
                         : 'bg-dark-primary text-dark-on-primary';
+
+                  const overlapRank = visibleBoxes
+                    .slice(0, idx)
+                    .filter(
+                      (prev) =>
+                        prev.box &&
+                        Math.abs(prev.box.top - v.box!.top) < 6 &&
+                        Math.abs(prev.box.left - v.box!.left) < 13,
+                    ).length;
+                  const placeInsideTop = v.box.top < 7;
+                  const badgeTopPx = placeInsideTop
+                    ? 4 + overlapRank * 20
+                    : -(22 + overlapRank * 20);
 
                   return (
                     <button
@@ -264,7 +305,8 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                       }`}
                     >
                       <span
-                        className={`absolute -top-5 left-0 inline-flex items-center px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shadow-sm font-mono text-[10px] font-semibold tabular-nums ${labelBg}`}
+                        style={{ top: `${badgeTopPx}px` }}
+                        className={`absolute left-0 inline-flex items-center px-1.5 py-0.5 rounded-[4px] whitespace-nowrap shadow-sm font-mono text-[10px] font-semibold tabular-nums ${labelBg}`}
                       >
                         {v.violationType.toUpperCase()} · {v.confidence.toFixed(0)}%
                       </span>
@@ -324,7 +366,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 type="button"
                 disabled={isScanningFrame}
                 onClick={() => void handleScanCurrentFrame()}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                className="btn-glass-primary inline-flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55 whitespace-nowrap"
               >
                 <span
                   className={`material-symbols-outlined text-[16px] ${
@@ -340,7 +382,7 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenSettings}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-dark-surface-container border border-dark-outline-variant font-mono text-xs text-dark-on-surface hover:border-dark-primary transition-colors cursor-pointer whitespace-nowrap"
+                className="btn-glass inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg font-mono text-xs cursor-pointer whitespace-nowrap"
               >
                 <span>Rules: {enabledViolations.length}/{ALL_VIOLATION_TYPES.length}</span>
               </button>
@@ -507,14 +549,14 @@ export const LiveMonitorView: React.FC<LiveMonitorViewProps> = ({
                 type="button"
                 disabled={selected.status === 'Issued'}
                 onClick={() => onIssueCitation(selected.id)}
-                className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold transition-colors hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
+                className="btn-glass-primary flex-1 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {selected.status === 'Issued' ? 'Citation Issued' : 'Issue Citation'}
               </button>
               <button
                 type="button"
                 onClick={() => onDismissAlert(selected.id)}
-                className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container-low text-dark-on-surface font-label text-xs font-semibold transition-colors hover:bg-dark-surface-container cursor-pointer"
+                className="btn-glass inline-flex items-center justify-center px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer"
               >
                 Dismiss
               </button>

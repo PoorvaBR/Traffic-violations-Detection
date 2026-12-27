@@ -274,7 +274,7 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
             type="button"
             disabled={isGeneratingBriefing}
             onClick={() => void handleGenerateBriefing()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap"
+            className="btn-glass-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer disabled:opacity-55 whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               summarize

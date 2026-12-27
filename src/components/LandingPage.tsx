@@ -65,7 +65,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('live')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-inverse-primary hover:text-dark-on-surface transition-colors whitespace-nowrap cursor-pointer"
+              className="btn-glass-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg font-label text-xs font-semibold whitespace-nowrap cursor-pointer"
             >
               Launch Monitor
             </button>
@@ -190,10 +190,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                         key={item.index}
                         type="button"
                         onClick={() => setSlideIdx(idx)}
-                        className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-lg font-mono text-xs font-semibold cursor-pointer ${
                           active
-                            ? 'bg-dark-primary text-dark-on-primary shadow-md shadow-dark-primary/25 scale-105'
-                            : 'bg-dark-surface-container text-dark-on-surface-variant hover:text-dark-on-surface hover:bg-dark-surface-container-high'
+                            ? 'btn-glass-active-primary scale-105'
+                            : 'btn-glass'
                         }`}
                       >
                         {String(idx + 1).padStart(2, '0')}
@@ -215,7 +215,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate(slide.targetView)}
-                  className="card-lift inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:border-dark-primary hover:text-dark-primary cursor-pointer"
+                  className="btn-glass inline-flex items-center gap-2 px-5 py-2.5 rounded-lg font-label text-xs font-semibold cursor-pointer"
                 >
                   <span>{slide.linkText}</span>
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">

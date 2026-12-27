@@ -359,7 +359,7 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
           <button
             type="button"
             onClick={handleDispatchAll}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-glass-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               send
@@ -370,7 +370,7 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:bg-dark-surface-container-high transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-glass inline-flex items-center gap-2 px-3.5 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               download
@@ -381,7 +381,7 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
           <button
             type="button"
             onClick={handleExportJson}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:bg-dark-surface-container-high transition-colors cursor-pointer whitespace-nowrap"
+            className="btn-glass inline-flex items-center gap-2 px-3.5 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer whitespace-nowrap"
           >
             <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
               data_object
@@ -743,7 +743,7 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setInspectId(null)}
-                    className="px-4 py-2 rounded-lg border border-dark-outline-variant bg-dark-surface-container text-dark-on-surface font-label text-xs font-semibold hover:bg-dark-surface-container-high cursor-pointer"
+                    className="btn-glass px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer"
                   >
                     Close
                   </button>
@@ -754,7 +754,7 @@ export const VehiclesLogView: React.FC<VehiclesLogViewProps> = ({
                         onIssueCitation(inspectedRecord.id);
                         setInspectId(null);
                       }}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-dark-primary text-dark-on-primary font-label text-xs font-semibold hover:bg-dark-primary-container hover:text-dark-on-primary-container cursor-pointer"
+                      className="btn-glass-primary inline-flex items-center gap-2 px-4 py-2 rounded-lg font-label text-xs font-semibold cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                         send
