@@ -37,18 +37,18 @@ RoadGuard-AI is a full-stack traffic enforcement console built for Bengaluru cor
   - Drag-and-drop single images, batch images (up to 5 at a time), or MP4/WebM/MOV traffic videos.
   - Built-in mobile **Take Photo** capture and automatic browser-side conversion of AVIF/PNG/WebP/large phone photos to fast JPEG.
   - Automatic 3-frame video extraction (20% / 50% / 80%) with a selectable frame filmstrip, click-to-highlight boxes, and live elapsed timer with cancel support.
-- **2-Pass Ensemble Verification Pipeline:**
-  - Toggle between **2-Pass Ensemble (Verified)** and **Fast Single Pass**.
-  - Computes real HTML5 `<canvas>` frame quality metrics (**Sobel edge sharpness**, **mean luminance**, and **blown-highlight glare %**) before inference.
-  - Applies programmatic **class-aware IoU Non-Maximum Suppression (NMS)** to remove duplicate overlapping detections.
-  - Runs an independent Stage 2 verification pass that suppresses false positives, refines readable plates, and attaches `VERIFIED` / `REVIEW` notes to each detection.
+- **3-Mode Ensemble Verification Pipeline:**
+  - Switch between **Max Accuracy (Strict)** (default), **2-Pass Balanced**, and **Fast Single Pass**.
+  - Encodes uploaded images at higher resolution in Strict mode (`1600px @ 0.90` JPEG vs. `1280px @ 0.82`) and computes real HTML5 `<canvas>` frame quality metrics (**Sobel edge sharpness**, **mean luminance**, and **blown-highlight glare %**).
+  - Applies programmatic **class-aware IoU Non-Maximum Suppression (NMS)** (`0.50` in Strict mode, `0.55` otherwise), plus strict minimum-resolution and frame-edge crop guards to reject blurry or cut-off guesses.
+  - Runs an independent Stage 2 verification pass (`high` thinking in Strict mode) that suppresses false positives, refines readable plates, enforces a `≥ 85%` confirmed consensus gate in Strict mode, and attaches `VERIFIED` / `REVIEW` notes to each detection.
 - **24 Traffic Violation Rules:**
   - *Core 14 Rules:* No Helmet, Triple Riding, No Seatbelt, Wrong Lane, Signal Jump, Wrong Side Driving, Overspeeding, Phone While Driving, Reckless Driving, Illegal Parking, Zebra Crossing Stop, Tinted Glass, No Number Plate, Overloaded Vehicle.
   - *Rare / Extended 10 Rules:* Modified Silencer / Exhaust, High Beam Glare, Tailgating, Footpath Riding, One-Way Entry, Illegal U-Turn, Emergency Lane Blocking, Uncovered Hazardous Load, Child Front-Seat / Lap, Sunroof Standing.
 - **Detected Vehicles Log & E-Challan Export:** Real bounding-box vehicle crops per violation, search & rule filters, quick tabs (All / Pending / Repeat Offenders / Watchlist / High Severity), bulk issue/dismiss, inline OCR plate correction, watchlist flagging, CSV/JSON export, and downloadable PNG E-Challan Evidence Cards.
 - **Analytics & Shift Briefing:** 7-day / 30-day category trend charts, category mix donut chart, full 24-rule breakdown table, Silk Board vs. MG Road load comparison, repeat-offender leaderboard, and a live shift enforcement briefing via `POST /api/enforcement-briefing`.
 - **System Settings:** Enable or disable any of the 24 violation rules, tune detection/NMS thresholds, configure OCR region and capture options, and persist settings in `localStorage`.
-- **Custom GPU Training Kit (`ml/`):** Standalone Ultralytics script (`ml/train_roadguard_ensemble.py`) and dataset guide (`ml/DATASET_GUIDE.md`) to train your own YOLOv8m + RT-DETR-L ensemble on all 24 classes using a free Google Colab T4 GPU and export ONNX weights.
+- **Custom GPU Training & Evaluation Kit (`ml/`):** Standalone Ultralytics script (`ml/train_roadguard_ensemble.py`), dataset guide (`ml/DATASET_GUIDE.md`), and zero-dependency evaluator (`ml/evaluate_accuracy.py`) to benchmark real Precision, Recall, F1, and plate-match accuracy across `fast`, `verified`, and `strict` modes on your own labeled images.
 
 ---
 
@@ -68,13 +68,15 @@ Input Image / Video Frame
           • Evaluates all enabled rules (up to 24) + plate OCR + vehicle class
         │
         ▼
-[Stage 2] Programmatic Class-Aware IoU NMS (threshold = 0.55)
+[Stage 2] Pre-Filter & Class-Aware IoU NMS (0.50 strict / 0.55 balanced)
           • Deduplicates overlapping same-class detections
+          • Strict mode drops tiny low-detail rider boxes and cropped edge cars
         │
         ▼
-[Stage 3] Optional 2nd-Pass Verifier (ensembleMode: "verified")
-          • Skeptical magistrate pass drops false positives, refines plate OCR,
-            blends confidence, and returns VERIFIED / REVIEW verdicts + notes
+[Stage 3] Independent 2nd-Pass Verifier (strict / verified)
+          • Skeptical magistrate pass (high thinking in strict mode) drops false positives,
+            refines plate OCR, blends confidence, and returns VERIFIED / REVIEW notes
+          • Strict mode requires verdict = "Confirmed" with consensus & blend ≥ 85%
 ```
 
 Inspect active pipeline metadata anytime at `GET /api/pipeline`.
@@ -101,6 +103,7 @@ Inspect active pipeline metadata anytime at `GET /api/pipeline`.
 ├── render.yaml                     # Render Blueprint configuration
 ├── .env.example                    # Environment variable template
 ├── ml/
+│   ├── evaluate_accuracy.py        # Benchmarks fast / verified / strict Precision, Recall, F1 & OCR
 │   ├── train_roadguard_ensemble.py # 24-class YOLOv8 / RT-DETR training & ONNX export script
 │   └── DATASET_GUIDE.md            # Public datasets, Colab T4 GPU guide & WBF fusion notes
 └── src/
@@ -114,7 +117,7 @@ Inspect active pipeline metadata anytime at `GET /api/pipeline`.
         ├── LandingPage.tsx
         ├── DashboardShell.tsx
         ├── LiveMonitorView.tsx
-        ├── MediaScannerView.tsx    # 2-pass ensemble toggle, telemetry & verifier badges
+        ├── MediaScannerView.tsx    # 3-mode accuracy toggle, telemetry & verifier badges
         ├── VehiclesLogView.tsx
         ├── AnalyticsView.tsx
         ├── SettingsView.tsx
@@ -131,7 +134,7 @@ Inspect active pipeline metadata anytime at `GET /api/pipeline`.
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Returns `{ status, apiKeyConfigured, totalRules }` |
 | `GET` | `/api/pipeline` | Returns active 4-stage pipeline metadata and training script reference |
-| `POST` | `/api/scan-media` | Accepts `{ imageBase64, mimeType, cameraLabel, enabledViolations, ensembleMode, cvMetrics }` and returns verified detections, `ensemblePasses`, and `suppressedCount` |
+| `POST` | `/api/scan-media` | Accepts `{ imageBase64, mimeType, cameraLabel, enabledViolations, ensembleMode, cvMetrics }` (`strict` / `verified` / `fast`) and returns verified detections, `accuracyMode`, `ensemblePasses`, and `suppressedCount` |
 | `POST` | `/api/enforcement-briefing` | Accepts corridor stats & repeat-offender summary and returns a structured shift enforcement briefing |
 
 ---
